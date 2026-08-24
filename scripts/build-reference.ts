@@ -10,6 +10,7 @@
 import { writeFileSync } from "node:fs";
 import { CONCEPTS, SOURCES, SYNERGIES, DIM_ANCHORS, MIT_ANCHORS, conceptById } from "../src/concepts";
 import { DIM_META, type Dim, type Mitigation } from "../src/engine";
+import { CAUTIONS, PREREQUISITES } from "../src/remediate";
 
 const esc = (v: unknown) =>
   String(v)
@@ -85,9 +86,33 @@ const mitRows = (Object.keys(MIT_LABELS) as Mitigation[])
   })
   .join("\n");
 
+const orderingRows = [
+  ...PREREQUISITES.map((p) => ({
+    kind: "Order",
+    what: `${MIT_LABELS[p.move]} needs ${MIT_LABELS[p.requires]} first`,
+    why: p.note,
+    from: p.synergy.map((id) => conceptById(id)!.name).join(" + "),
+  })),
+  ...CAUTIONS.map((c) => ({
+    kind: "Caution",
+    what: `${MIT_LABELS[c.move]} without ${MIT_LABELS[c.unless]}`,
+    why: c.note,
+    from: c.synergy.map((id) => conceptById(id)!.name).join(" + "),
+  })),
+]
+  .map(
+    (r) => `<tr>
+    <td class="k">${esc(r.what)}<span class="src-ref">${esc(r.kind)}</span></td>
+    <td class="d">${esc(r.why)}</td>
+    <td><span class="tag">${esc(r.from)}</span></td>
+  </tr>`
+  )
+  .join("\n");
+
 const html = `<title>The Signal Box Canon</title>
 <style>
 :root {
+  color-scheme: light;
   --ground: #e7e9ea;
   --surface: #f3f4f5;
   --sunk: #dcdfe1;
@@ -101,6 +126,7 @@ const html = `<title>The Signal Box Canon</title>
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --ground: #131519;
     --surface: #1a1d22;
     --sunk: #0e1013;
@@ -114,6 +140,7 @@ const html = `<title>The Signal Box Canon</title>
   }
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --ground: #131519;
   --surface: #1a1d22;
   --sunk: #0e1013;
@@ -192,11 +219,16 @@ p { margin: 0 0 1rem; }
 .syn-pair .join { color: var(--amber); font-weight: 700; display: inline-block; width: 1rem; }
 
 .tbl-scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 0.94rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.94rem; color: inherit; }
+th, td { color: inherit; }
 th, td { text-align: left; vertical-align: top; padding: 0.75rem 1rem 0.75rem 0; border-bottom: 1px solid var(--line); }
 th { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px;
   letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); font-weight: 400; }
 td.k { font-weight: 650; white-space: nowrap; padding-right: 1.6rem; }
+/* The ordering table's rule column is a sentence, so it must wrap and share width. */
+table.wide td.k { white-space: normal; width: 34%; }
+table.wide td.d { width: 42%; }
+table.wide .tag { white-space: normal; }
 td.d { color: var(--dim); }
 .tag { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 10px; letter-spacing: 0.04em; color: var(--dim);
@@ -287,6 +319,30 @@ a { color: var(--amber); text-underline-offset: 2px; }
           <tbody>${mitRows}</tbody>
         </table>
       </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <p class="rail">Order of work</p>
+    <div class="col" style="max-width:none">
+      <h2>How the ideas become a sequence</h2>
+      <p class="lede" style="font-size:1rem">
+        The pairings above are not only explanatory &mdash; they decide what has to happen
+        first. Each row below is an ordering rule the board applies when it recommends a
+        path, and the idea it is derived from.
+      </p>
+      <div class="tbl-scroll">
+        <table class="wide">
+          <thead><tr><th>Rule</th><th>Why</th><th>Derived from</th></tr></thead>
+          <tbody>${orderingRows}</tbody>
+        </table>
+      </div>
+      <p class="lede" style="font-size:0.95rem; margin-top:1.5rem">
+        The board also puts a duration against each move. Those are judgment with no source
+        behind them &mdash; unlike the model&rsquo;s exponents, a duration reads as a commitment, so
+        they are shown as a scale rather than a date. The sequence and the relative sizes are
+        the defensible part.
+      </p>
     </div>
   </div>
 

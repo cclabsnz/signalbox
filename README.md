@@ -94,6 +94,55 @@ where you can see it, to the deploy queue, where you can't.
 that same registry, so the client-facing artifact can't drift from what the tool
 actually cites.
 
+## What to do about it
+
+The board answers three questions in order: what your structure looks like, what
+is queueing in it, and what to do about that. The third is `src/remediate.ts` —
+a sequenced path rather than a list of levers.
+
+It walks a greedy search on value per week. The deltas are real: each candidate
+is scored by actually running `computeScores` with that mitigation applied, so
+the projection matches what the board would show if you toggled it.
+
+**The ordering is the synergy layer read as dependencies.** "Loose coupling with
+no team boundary behind it decays back into coupling" is the statement that an
+ownership map precedes packages. Every prerequisite edge names the pairing it
+comes from, and a test fails if one cites a pairing that isn't in `SYNERGIES`.
+
+Prerequisites are costed as bundles. An ownership map barely moves the score on
+its own, so evaluating moves in isolation would never recommend it and packages
+would stay permanently blocked — a blocked move is priced as prerequisites plus
+the move, and the first step is emitted labelled with what it unlocks.
+
+Cautions are conditional. A merge queue on a shared runtime is flagged as moving
+the wait rather than removing it; that warning disappears on a platform where
+teams already deploy independently, because there it isn't true.
+
+### Effort estimates
+
+**These are judgment with no source behind them, and they are the weakest numbers
+in the tool.** Unlike the exponents, a duration reads as a commitment. So they
+render as a scale ("about a quarter") and never as a date, they are
+platform-specific (carving up a shared org is not carving up a service), and the
+sequence and relative size are the useful part. Treat the weeks as something to
+argue with.
+
+## The flow simulation
+
+The moving dots are a small discrete queueing simulation, not decoration. Each
+stage has a service time scaled by its contention score and a number of servers,
+so changes physically stack up behind whatever can't keep up.
+
+`Stage.servers` is what makes platforms feel different: a Salesforce validation
+deploy serialises behind a full Apex test run (1), a CI runner pool does not (4).
+At eleven teams the Salesforce board piles ten changes behind the validation
+gate; Kubernetes at the same arrival rate has none, and below about six teams
+neither queues at all. That knee is the point.
+
+Nothing in the simulation feeds the score. The scores drive the service times and
+the queues are the consequence — it is an illustration of the model, not a
+second model.
+
 ## Honest limits
 
 The sources justify the **direction** of every claim, never the **magnitude**. That
