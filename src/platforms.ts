@@ -53,7 +53,20 @@ export interface PlatformPack {
    * uses, so it stays constant — only the naming changes, because "unlocked
    * packages" and "service boundaries" are the same move in different worlds.
    */
-  mitigations: Array<{ key: Mitigation; label: string; plain: string }>;
+  mitigations: Array<{
+    key: Mitigation;
+    label: string;
+    plain: string;
+    /**
+     * Rough calendar weeks for a team to get this in place on this platform.
+     *
+     * This is judgment, and unlike the scoring exponents it will be read as a
+     * commitment — so it is surfaced as a scale ("weeks" / "a quarter"), never
+     * as a date, and a context file can override it per engagement. No source
+     * in the concept registry backs these numbers.
+     */
+    effortWeeks: number;
+  }>;
   /**
    * Prose fragments the board's captions splice in. Caption copy is written
    * against a branching shape but has to name *this* platform's shared step —
@@ -67,7 +80,9 @@ export interface PlatformPack {
   };
 }
 
-const GENERIC_MITS: PlatformPack["mitigations"] = [
+type MitNames = Array<{ key: Mitigation; label: string; plain: string }>;
+
+const GENERIC_NAMES: MitNames = [
   { key: "mq", label: "Merge queue / CI gating", plain: "Automated safe-join queue" },
   { key: "pkg", label: "Independently deployable units", plain: "Split the system into owned modules" },
   { key: "own", label: "Ownership map", plain: "Clear map of who owns what" },
@@ -75,13 +90,17 @@ const GENERIC_MITS: PlatformPack["mitigations"] = [
   { key: "flags", label: "Feature flags", plain: "Ship dark, switch on later" },
 ];
 
-const SALESFORCE_MITS: PlatformPack["mitigations"] = [
+const SALESFORCE_NAMES: MitNames = [
   { key: "mq", label: "Merge queue / CI gating", plain: "Automated safe-join queue" },
   { key: "pkg", label: "Unlocked packages", plain: "Split the org into owned modules" },
   { key: "own", label: "Metadata ownership map", plain: "Clear map of who owns what" },
   { key: "scratch", label: "Scratch org pools", plain: "Give each team its own workspace" },
   { key: "flags", label: "Feature flags / custom settings", plain: "Ship dark, switch on later" },
 ];
+
+/** Effort is platform-specific: carving up a shared org is not carving up a service. */
+const withEffort = (names: MitNames, weeks: Record<Mitigation, number>): PlatformPack["mitigations"] =>
+  names.map((m) => ({ ...m, effortWeeks: weeks[m.key] }));
 
 export const PLATFORMS: PlatformPack[] = [
   {
@@ -90,7 +109,7 @@ export const PLATFORMS: PlatformPack[] = [
     label: "Salesforce — single org",
     plain: "One Salesforce system everyone shares",
     coupling: 1.0,
-    mitigations: SALESFORCE_MITS,
+    mitigations: withEffort(SALESFORCE_NAMES, { mq: 4, pkg: 26, own: 3, scratch: 6, flags: 5 }),
     stages: [
       {
         id: "sf-workspace", label: "Scratch org / dev sandbox", plain: "Where each team builds",
@@ -136,7 +155,7 @@ export const PLATFORMS: PlatformPack[] = [
     label: "Salesforce — multiple orgs",
     plain: "Several Salesforce systems, split by business area",
     coupling: 0.55,
-    mitigations: SALESFORCE_MITS,
+    mitigations: withEffort(SALESFORCE_NAMES, { mq: 4, pkg: 20, own: 3, scratch: 5, flags: 5 }),
     stages: [
       {
         id: "mo-workspace", label: "Scratch org per team", plain: "Where each team builds",
@@ -176,7 +195,7 @@ export const PLATFORMS: PlatformPack[] = [
     label: "Kubernetes microservices",
     plain: "Independently deployable services",
     coupling: 0.22,
-    mitigations: GENERIC_MITS,
+    mitigations: withEffort(GENERIC_NAMES, { mq: 2, pkg: 16, own: 3, scratch: 2, flags: 3 }),
     stages: [
       {
         id: "k8s-workspace", label: "Local / dev namespace", plain: "Where each team builds",
@@ -216,7 +235,7 @@ export const PLATFORMS: PlatformPack[] = [
     label: "Mobile release train",
     plain: "App versions shipped on a fixed schedule",
     coupling: 0.85,
-    mitigations: GENERIC_MITS,
+    mitigations: withEffort(GENERIC_NAMES, { mq: 3, pkg: 14, own: 3, scratch: 4, flags: 6 }),
     stages: [
       {
         id: "mob-workspace", label: "Local build / simulator", plain: "Where each team builds",
@@ -256,7 +275,7 @@ export const PLATFORMS: PlatformPack[] = [
     label: "Independent runtimes",
     plain: "Separate systems that ship on their own",
     coupling: 0.2,
-    mitigations: GENERIC_MITS,
+    mitigations: withEffort(GENERIC_NAMES, { mq: 2, pkg: 12, own: 3, scratch: 2, flags: 3 }),
     stages: [
       {
         id: "ind-workspace", label: "Developer workspace", plain: "Where each team builds",

@@ -592,3 +592,51 @@ input[type="range"]::-moz-range-thumb {
 
 /* Serving vs waiting: amber is being worked on, red is stuck in the queue. */
 .dot-serving { fill: var(--sig-amber); }
+
+/* --- remediation path ---------------------------------------------------- */
+
+.plan { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.6rem; }
+.plan-lede { max-width: 68ch; color: var(--ink-dim); font-size: 14px; margin: 0 0 1.2rem; }
+
+.moves { list-style: none; padding: 0; margin: 0; display: grid; gap: 1px; background: var(--line);
+  border: 1px solid var(--line); }
+.move { display: flex; gap: 0.9rem; background: var(--panel-0); padding: 0.9rem 1.1rem; }
+
+.mv-n {
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-dim);
+  font-family: "Space Mono", monospace;
+  font-size: 11px;
+  display: grid; place-items: center;
+  margin-top: 0.15rem;
+}
+.mv-body { min-width: 0; flex: 1; }
+.mv-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.7rem; }
+.mv-label { font-weight: 650; font-size: 15px; }
+.mv-delta {
+  font-family: "Space Mono", monospace;
+  font-size: 14px;
+  color: var(--sig-green);
+  font-variant-numeric: tabular-nums;
+}
+.mv-effort { margin: 0 !important; }
+
+.mv-unlocks, .mv-caution { font-size: 13px; color: var(--ink-dim); margin: 0.5rem 0 0; }
+.mv-unlocks .mono-label, .mv-caution .mono-label { display: block; margin: 0 0 0.15rem; }
+.mv-unlocks .mono-label { color: var(--track-long); }
+.mv-caution .mono-label { color: var(--sig-amber); }
+
+.plan-foot { margin-top: 1.2rem; }
+.plan-delta { display: flex; align-items: baseline; gap: 0.6rem; font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums; }
+.pd-from { font-size: 1.7rem; color: var(--ink-faint); text-decoration: line-through; }
+.pd-arrow { color: var(--ink-faint); }
+.pd-to { font-size: 2.2rem; color: var(--sig-green); }
+.pd-unit { margin: 0 !important; }
+.plan-gain { margin: 0.5rem 0 0; color: var(--ink-dim); font-size: 14.5px; max-width: 60ch; }
+.plan-gain strong { color: var(--ink); font-family: "Space Mono", monospace; font-variant-numeric: tabular-nums; }
+.plan-caveat { margin: 0.9rem 0 0 !important; max-width: 68ch; text-transform: none !important;
+  letter-spacing: 0.02em !important; line-height: 1.5; }

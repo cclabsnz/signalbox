@@ -12,6 +12,7 @@ import { CONCEPTS, DIM_ANCHORS, SOURCES, SYNERGIES, MIT_ANCHORS, cite, conceptBy
 import { esc } from "./util";
 import { PLATFORMS, platformOr } from "./platforms";
 import { boardUrl, copyText, decodeBoard, writeHash, DEFAULTS } from "./share";
+import { effortPhrase, remediationPath } from "./remediate";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -158,6 +159,8 @@ function render() {
     })
     .join("");
 
+  renderPlan(im);
+
   $("insights").innerHTML = insights(cfg, scores, ctx)
     .map((i) => {
       const chips = i.concepts
@@ -171,6 +174,56 @@ function render() {
       return `<li>${esc(i.text)}${chips ? `<span class="chips">${chips}</span>` : ""}</li>`;
     })
     .join("");
+}
+
+function chipsFor(ids: string[]): string {
+  return ids
+    .map((id) => conceptById(id))
+    .filter((c): c is NonNullable<typeof c> => !!c)
+    .map((c) => `<button type="button" class="chip chip-sm" data-concept="${c.id}" title="${esc(cite(c))}">${esc(c.name)}</button>`)
+    .join("");
+}
+
+function renderPlan(im: ReturnType<typeof computeImpact>) {
+  const plan = remediationPath(cfg, ctx, readImpact());
+  const foot = $("planFoot");
+
+  if (plan.complete) {
+    $("planLede").textContent =
+      "Every lever on this board is already pulled. What is left is structural — team count, the shape of the runtime, or the branching model itself.";
+    $("moves").innerHTML = "";
+    foot.hidden = true;
+    return;
+  }
+
+  $("planLede").textContent =
+    "Ordered by what each move buys against what it costs. Prerequisites come first — some steps are here to make the next one possible rather than to pay on their own.";
+
+  $("moves").innerHTML = plan.moves
+    .map((m, i) => {
+      const label = audience === "plain" ? m.plain : m.label;
+      return `<li class="move">
+        <span class="mv-n">${i + 1}</span>
+        <div class="mv-body">
+          <div class="mv-top">
+            <span class="mv-label">${esc(label)}</span>
+            <span class="mv-delta">&minus;${m.delta}</span>
+            <span class="mv-effort mono-label dim">${esc(effortPhrase(m.effortWeeks))}</span>
+          </div>
+          ${m.unlocks ? `<p class="mv-unlocks"><span class="mono-label">Prerequisite for ${esc(m.unlocks.label)}</span>${esc(m.unlocks.note)}</p>` : ""}
+          ${m.caution ? `<p class="mv-caution"><span class="mono-label">Moves the wait</span>${esc(m.caution.note)}</p>` : ""}
+          <span class="chips">${chipsFor(m.concepts)}</span>
+        </div>
+      </li>`;
+    })
+    .join("");
+
+  foot.hidden = false;
+  $("planFrom").textContent = String(plan.from);
+  $("planTo").textContent = String(plan.to);
+  $("planDays").textContent = plan.daysSaved.toLocaleString();
+  $("planCost").textContent = plan.costSaved.toLocaleString();
+  void im;
 }
 
 $<HTMLSelectElement>("strategy").addEventListener("input", (e) => {

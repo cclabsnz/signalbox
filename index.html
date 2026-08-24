@@ -149,6 +149,28 @@
           <ul id="insights"></ul>
         </section>
 
+        <section class="plan">
+          <p class="mono-label">What to do about it</p>
+          <p class="plan-lede" id="planLede"></p>
+          <ol class="moves" id="moves"></ol>
+          <div class="plan-foot" id="planFoot" hidden>
+            <div class="plan-delta">
+              <span class="pd-from" id="planFrom">0</span>
+              <span class="pd-arrow" aria-hidden="true">&rarr;</span>
+              <span class="pd-to" id="planTo">0</span>
+              <span class="pd-unit mono-label dim">contention</span>
+            </div>
+            <p class="plan-gain">
+              Frees roughly <strong id="planDays">0</strong> engineer-days a month
+              (&asymp; $<strong id="planCost">0</strong>) if the whole path lands.
+            </p>
+            <p class="plan-caveat mono-label dim">
+              Effort is judgment, not an estimate &mdash; no source behind these durations.
+              Sequence and relative size are the useful part; treat the weeks as a scale to argue with.
+            </p>
+          </div>
+        </section>
+
         <section class="lineage">
           <p class="mono-label">What this is built on</p>
           <p class="lineage-lede">
