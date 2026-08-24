@@ -1,4 +1,5 @@
-import { RUNTIMES, type Config, type ImpactInputs, type Mitigation, type RepoModel, type Strategy } from "./engine";
+import type { Config, ImpactInputs, Mitigation, RepoModel, Strategy } from "./engine";
+import { PLATFORMS } from "./platforms";
 import type { Audience } from "./topology";
 
 /**
@@ -88,7 +89,9 @@ export function decodeBoard(hash: string): Partial<BoardState & { hadAny: boolea
   const teams = num(p.get("t"), RANGES.teams);
 
   const rtRaw = p.get("rt");
-  const runtime = rtRaw && RUNTIMES.some((r) => r.id === rtRaw) ? rtRaw : null;
+  // Pack ids intentionally reuse the old runtime ids, so links already in
+  // circulation (rt=single-org, multi-org, independent) still resolve.
+  const runtime = rtRaw && PLATFORMS.some((pk) => pk.id === rtRaw) ? rtRaw : null;
 
   const mRaw = p.get("m");
   const mitigations = mRaw

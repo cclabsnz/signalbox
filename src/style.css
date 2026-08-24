@@ -484,3 +484,159 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
   border: 0;
 }
+
+/* --- concept lineage ----------------------------------------------------- */
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+
+.chip {
+  background: transparent;
+  color: var(--ink-dim);
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  padding: 0.18rem 0.6rem;
+  font-family: "Space Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 150ms var(--ease), border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.chip:hover { color: var(--ink); border-color: var(--sig-amber); background: var(--panel-1); }
+.chip-sm { font-size: 10px; padding: 0.12rem 0.5rem; }
+
+.mit-text { display: flex; flex-direction: column; gap: 0.1rem; }
+.mit-src {
+  font-family: "Space Mono", monospace;
+  font-size: 10px;
+  color: var(--ink-faint);
+  letter-spacing: 0.04em;
+}
+
+.lineage { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.6rem; }
+.lineage-lede { max-width: 68ch; color: var(--ink-dim); font-size: 14px; margin: 0 0 1rem; }
+.lineage-lede em { color: var(--ink); font-style: italic; }
+
+.sources { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.sources li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--panel-1);
+  border-left: 2px solid var(--track-long);
+  border-radius: 0 6px 6px 0;
+}
+.src-title { font-weight: 600; font-size: 14.5px; }
+.src-title a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.src-title a:hover { color: var(--sig-amber); }
+.sources .src-meta { margin: 0; }
+
+.synergies { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.syn { background: var(--panel-0); padding: 1rem 1.1rem; }
+.syn-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; }
+.syn-x { color: var(--ink-faint); font-family: "Space Mono", monospace; font-size: 12px; }
+.syn-title { font-weight: 700; font-size: 15px; margin: 0 0 0.4rem; letter-spacing: -0.01em; }
+.syn-claim { color: var(--ink-dim); font-size: 14px; margin: 0 0 0.7rem; }
+.syn-alone { color: var(--ink-faint); font-size: 13.5px; margin: 0; }
+.syn-alone .mono-label { display: block; margin: 0 0 0.2rem; color: var(--sig-red2); }
+
+.concept-panel {
+  width: min(560px, calc(100vw - 2rem));
+  background: var(--panel-1);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 1.6rem 1.8rem 1.4rem;
+}
+.concept-panel::backdrop { background: rgba(10, 11, 13, 0.72); }
+.concept-panel h2 {
+  font-size: 1.5rem; font-weight: 800; font-stretch: 110%;
+  letter-spacing: -0.02em; line-height: 1.1; margin: 0 0 0.8rem;
+}
+.cp-close {
+  position: absolute; top: 0.7rem; right: 0.9rem;
+  background: none; border: none; color: var(--ink-faint);
+  font-size: 22px; line-height: 1; cursor: pointer; padding: 0.2rem 0.4rem;
+}
+.cp-close:hover { color: var(--ink); }
+.cp-claim { font-size: 15px; margin: 0 0 1.2rem; }
+.cp-sub { margin: 0 0 0.35rem !important; color: var(--sig-amber) !important; }
+.cp-removes { color: var(--ink-dim); font-size: 14px; margin: 0 0 1.2rem; }
+.cp-syn { margin-bottom: 0.7rem; }
+.cp-syn p { color: var(--ink-dim); font-size: 13.5px; margin: 0.3rem 0 0; }
+.cp-caveat {
+  margin: 1.2rem 0 0 !important;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  text-transform: none !important;
+  letter-spacing: 0.02em !important;
+}
+
+@media (max-width: 900px) {
+  .synergies { grid-template-columns: 1fr; }
+}
+
+/* --- complete flow: workspace zone and gates ----------------------------- */
+
+.ws-box { fill: var(--panel-1); stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 4 3; }
+.ws-title { fill: var(--ink); font-size: 12px; font-weight: 600; font-family: "Archivo", sans-serif; }
+.ws-sub { fill: var(--ink-faint); font-size: 10px; font-family: "Space Mono", monospace; }
+
+.gate-line { stroke: var(--sig-amber); stroke-width: 1.4; stroke-dasharray: 3 4; opacity: 0.75; }
+.gate-label {
+  fill: var(--ink-dim);
+  font-size: 10px;
+  font-family: "Space Mono", monospace;
+  letter-spacing: 0.06em;
+}
+
+.env-prod { stroke: var(--track-main); }
+
+/* Serving vs waiting: amber is being worked on, red is stuck in the queue. */
+.dot-serving { fill: var(--sig-amber); }
+
+/* --- remediation path ---------------------------------------------------- */
+
+.plan { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.6rem; }
+.plan-lede { max-width: 68ch; color: var(--ink-dim); font-size: 14px; margin: 0 0 1.2rem; }
+
+.moves { list-style: none; padding: 0; margin: 0; display: grid; gap: 1px; background: var(--line);
+  border: 1px solid var(--line); }
+.move { display: flex; gap: 0.9rem; background: var(--panel-0); padding: 0.9rem 1.1rem; }
+
+.mv-n {
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-dim);
+  font-family: "Space Mono", monospace;
+  font-size: 11px;
+  display: grid; place-items: center;
+  margin-top: 0.15rem;
+}
+.mv-body { min-width: 0; flex: 1; }
+.mv-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.7rem; }
+.mv-label { font-weight: 650; font-size: 15px; }
+.mv-delta {
+  font-family: "Space Mono", monospace;
+  font-size: 14px;
+  color: var(--sig-green);
+  font-variant-numeric: tabular-nums;
+}
+.mv-effort { margin: 0 !important; }
+
+.mv-unlocks, .mv-caution { font-size: 13px; color: var(--ink-dim); margin: 0.5rem 0 0; }
+.mv-unlocks .mono-label, .mv-caution .mono-label { display: block; margin: 0 0 0.15rem; }
+.mv-unlocks .mono-label { color: var(--track-long); }
+.mv-caution .mono-label { color: var(--sig-amber); }
+
+.plan-foot { margin-top: 1.2rem; }
+.plan-delta { display: flex; align-items: baseline; gap: 0.6rem; font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums; }
+.pd-from { font-size: 1.7rem; color: var(--ink-faint); text-decoration: line-through; }
+.pd-arrow { color: var(--ink-faint); }
+.pd-to { font-size: 2.2rem; color: var(--sig-green); }
+.pd-unit { margin: 0 !important; }
+.plan-gain { margin: 0.5rem 0 0; color: var(--ink-dim); font-size: 14.5px; max-width: 60ch; }
+.plan-gain strong { color: var(--ink); font-family: "Space Mono", monospace; font-variant-numeric: tabular-nums; }
+.plan-caveat { margin: 0.9rem 0 0 !important; max-width: 68ch; text-transform: none !important;
+  letter-spacing: 0.02em !important; line-height: 1.5; }

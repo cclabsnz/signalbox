@@ -1,0 +1,466 @@
+<title>The Signal Box Canon</title>
+<style>
+:root {
+  color-scheme: light;
+  --ground: #e7e9ea;
+  --surface: #f3f4f5;
+  --sunk: #dcdfe1;
+  --ink: #15181c;
+  --dim: #575d64;
+  --faint: #7d848b;
+  --line: rgba(21, 24, 28, 0.14);
+  --amber: #a9660a;
+  --green: #2e7d3c;
+  --danger: #b93a31;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #131519;
+    --surface: #1a1d22;
+    --sunk: #0e1013;
+    --ink: #e8e6e0;
+    --dim: #9a988f;
+    --faint: #6b6a63;
+    --line: rgba(232, 230, 224, 0.14);
+    --amber: #f5a623;
+    --green: #46a758;
+    --danger: #e5484d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #131519;
+  --surface: #1a1d22;
+  --sunk: #0e1013;
+  --ink: #e8e6e0;
+  --dim: #9a988f;
+  --faint: #6b6a63;
+  --line: rgba(232, 230, 224, 0.14);
+  --amber: #f5a623;
+  --green: #46a758;
+  --danger: #e5484d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap { max-width: 78rem; margin: 0 auto; padding: 4rem 2rem 6rem; }
+
+/* Gutter rail carries the mono section markers; collapses on narrow screens. */
+.band { display: grid; grid-template-columns: 10rem minmax(0, 68ch); gap: 2.5rem; margin-bottom: 4.5rem; }
+.rail { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint);
+  border-top: 2px solid var(--ink); padding-top: 0.7rem; }
+.col { min-width: 0; }
+
+h1 { font-size: clamp(2.4rem, 5.5vw, 4rem); line-height: 1.02; letter-spacing: -0.035em;
+  font-weight: 800; margin: 0 0 1.2rem; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--amber); }
+h2 { font-size: 1.6rem; letter-spacing: -0.02em; font-weight: 750; margin: 0 0 0.8rem; text-wrap: balance; }
+h3 { font-size: 1.12rem; letter-spacing: -0.012em; font-weight: 700; margin: 0 0 0.3rem; text-wrap: balance; }
+h4 { font-size: 1rem; font-weight: 700; margin: 0 0 0.35rem; }
+p { margin: 0 0 1rem; }
+.lede { font-size: 1.2rem; color: var(--dim); max-width: 60ch; }
+
+.meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin: 0; }
+
+/* The integrity claim gets the amber caution aspect &#8212; it is the caveat. */
+.rule { border: 1px solid var(--line); border-left: 3px solid var(--amber);
+  background: var(--surface); padding: 1.3rem 1.5rem; border-radius: 0 6px 6px 0; }
+.rule p:last-child { margin-bottom: 0; }
+.rule strong { color: var(--amber); }
+
+.src { border-top: 1px solid var(--line); padding-top: 1.4rem; margin-bottom: 2.4rem; }
+.src-head { margin-bottom: 1.1rem; }
+.ideas { display: grid; gap: 1.4rem; }
+.idea > p { margin-bottom: 0.6rem; color: var(--dim); }
+
+/* Aspect dots are the signalling metaphor doing structural work: green marks
+   what a concept removes, red marks what fails when it stands alone. */
+.removes, .alone { display: flex; gap: 0.7rem; font-size: 0.94rem; margin: 0; }
+.aspect { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; margin-top: 0.5rem; }
+.aspect.clear { background: var(--green); }
+.aspect.danger { background: var(--danger); }
+.lbl { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); }
+.removes span:last-child { color: var(--dim); }
+.alone span:last-child { color: var(--dim); }
+.alone .lbl { color: var(--danger); }
+
+.syns { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1px;
+  background: var(--line); border: 1px solid var(--line); }
+.syn { background: var(--ground); padding: 1.4rem 1.5rem; }
+.syn > p { color: var(--dim); font-size: 0.97rem; }
+.syn-pair { display: flex; flex-direction: column; gap: 0.15rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  letter-spacing: 0.06em; color: var(--ink); margin-bottom: 0.8rem; padding-left: 1rem; text-indent: -1rem; }
+.syn-pair .join { color: var(--amber); font-weight: 700; display: inline-block; width: 1rem; }
+
+.tbl-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.94rem; color: inherit; }
+th, td { color: inherit; }
+th, td { text-align: left; vertical-align: top; padding: 0.75rem 1rem 0.75rem 0; border-bottom: 1px solid var(--line); }
+th { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px;
+  letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); font-weight: 400; }
+td.k { font-weight: 650; white-space: nowrap; padding-right: 1.6rem; }
+/* The ordering table's rule column is a sentence, so it must wrap and share width. */
+table.wide td.k { white-space: normal; width: 34%; }
+table.wide td.d { width: 42%; }
+table.wide .tag { white-space: normal; }
+td.d { color: var(--dim); }
+.tag { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px; letter-spacing: 0.04em; color: var(--dim);
+  border: 1px solid var(--line); border-radius: 100px; padding: 0.1rem 0.55rem; white-space: nowrap; }
+.src-ref { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px; color: var(--faint); margin-top: 0.3rem; }
+
+footer { border-top: 2px solid var(--ink); padding-top: 1rem; color: var(--faint); font-size: 0.87rem; }
+
+a { color: var(--amber); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+@media (max-width: 60rem) {
+  .band { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .rail { border-top: none; padding-top: 0; }
+  .wrap { padding: 2.5rem 1.25rem 4rem; }
+  body { font-size: 16px; }
+}
+</style>
+
+<div class="wrap">
+
+  <div class="band">
+    <p class="rail">Signal Box / lineage</p>
+    <div class="col">
+      <h1>Branching doesn't remove contention. It decides <em>where it queues.</em></h1>
+      <p class="lede">
+        Signal Box models where delivery work waits. This page is the argument underneath it:
+        the 6 bodies of work it leans on, what each one takes off the table, and
+        where they compound into something none of them claims alone.
+      </p>
+      <div class="rule">
+        <p><strong>The line this page holds.</strong> The sources justify the <em>direction</em> of
+        every claim in the model &#8212; that coordination cost rises faster than headcount, that queues
+        grow nonlinearly, that independent deployability is the structural lever. They do not
+        justify the magnitudes.</p>
+        <p>The exponents and multipliers in Signal Box are judgment shaped like the research, not
+        calibrated measurements. Citing Team Topologies for a direction is legitimate; citing it
+        for a coefficient would not be. Calibrate against your own merge-conflict rates, deploy
+        queue waits, and environment booking data before betting a programme on the numbers.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <p class="rail">The canon</p>
+    <div class="col">
+      <h2>What the model is built on</h2>
+      <p class="lede" style="font-size:1rem">
+        These agree with each other more than they overlap. Each supplies a piece the others assume:
+        queueing gives the shape, the DORA research gives the evidence, Team Topologies gives the
+        mechanism, and Continuous Delivery gives the practice. Claims below are paraphrase, not quotation.
+      </p>
+      <section class="src">
+    <header class="src-head">
+      <h3>The Principles of Product Development Flow</h3>
+      <p class="meta">Donald G. Reinertsen &#183; 2009</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>Queues grow nonlinearly with utilisation</h4>
+        <p>Wait time is not proportional to load. As a shared resource approaches capacity, queue length rises sharply rather than steadily, so the last increment of load costs far more than the first.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>The planning assumption that two teams cost twice one team. It is why this board uses exponents above 1 rather than flat multipliers.</span></p>
+      </article>
+<article class="idea">
+        <h4>Small batches cut cycle time</h4>
+        <p>Reducing batch size shortens cycle time and dampens variability, and it is usually the cheaper lever because it does not require reducing the amount of work in flight.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Large, risky, infrequent releases whose failure is hard to attribute and expensive to unwind.</span></p>
+      </article>
+<article class="idea">
+        <h4>Constrain work in progress</h4>
+        <p>Capping the number of items in flight is the most direct control on queue size, because it bounds utilisation of the shared steps rather than trying to speed them up.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Silent queueing &#8212; work that looks 'in progress' on a board while it is actually waiting on a shared step.</span></p>
+      </article>
+    </div>
+  </section>
+<section class="src">
+    <header class="src-head">
+      <h3>Accelerate: The Science of Lean Software and DevOps</h3>
+      <p class="meta">Nicole Forsgren, Jez Humble, Gene Kim &#183; 2018</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>Loosely coupled architecture</h4>
+        <p>The ability to test and deploy a part of the system independently &#8212; without coordinating with other teams or waiting for a release window &#8212; was among the strongest predictors of delivery performance in the research.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Deploy-time collisions and release windows. This is the lever that structurally reduces contention rather than relocating it.</span></p>
+      </article>
+<article class="idea">
+        <h4>Short-lived branches</h4>
+        <p>Working on trunk with branches that live less than a day correlates with higher delivery performance. Long-lived branches defer integration, and deferred integration accrues interest.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Big-bang merges and the back-promotion tax that follows them.</span></p>
+      </article>
+    </div>
+  </section>
+<section class="src">
+    <header class="src-head">
+      <h3>Team Topologies</h3>
+      <p class="meta">Matthew Skelton, Manuel Pais &#183; 2019</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>Limit cognitive load per team</h4>
+        <p>A team has a finite capacity for the amount of system it can hold in its head. Exceeding it degrades delivery in ways that look like process problems but are not fixable with more process.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>The reflex to answer slow delivery with more coordination, which raises load rather than lowering it.</span></p>
+      </article>
+<article class="idea">
+        <h4>Split along natural seams</h4>
+        <p>Divide the system along genuine seams &#8212; domain, change cadence, risk, compliance &#8212; so that teams end up owning something they can change alone. Splits that ignore the seams produce ownership on paper and coupling in practice.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Ownership boundaries that don't hold &#8212; the reason repository splits don't partition a shared runtime.</span></p>
+      </article>
+<article class="idea">
+        <h4>Make the team boundary explicit</h4>
+        <p>Treat what a team owns and how others interact with it as a deliberate, published interface rather than something discovered through escalation.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Ambiguous ownership of shared components, and the cherry-picking accidents that follow it.</span></p>
+      </article>
+<article class="idea">
+        <h4>Prefer service over collaboration</h4>
+        <p>Collaboration is expensive and appropriate for genuine discovery. Where a capability is well understood, consuming it as a service removes ongoing coordination instead of institutionalising it.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Permanent standing coordination between teams that no longer need to be discovering anything together.</span></p>
+      </article>
+    </div>
+  </section>
+<section class="src">
+    <header class="src-head">
+      <h3>Continuous Delivery</h3>
+      <p class="meta">Jez Humble, David Farley &#183; 2010</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>One automated path to production</h4>
+        <p>Every change travels the same automated pipeline, and environments are provisioned on demand rather than booked. Manual promotion steps and hand-held environments are where serialisation hides.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Environment booking queues and the drift between what was tested and what ships.</span></p>
+      </article>
+<article class="idea">
+        <h4>Separate deploy from release</h4>
+        <p>Feature toggles and branch by abstraction let unfinished work be integrated continuously while staying dark in production, so integration frequency stops being governed by feature readiness.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>The excuse for long-lived branches &#8212; 'we can't merge, it isn't finished'.</span></p>
+      </article>
+    </div>
+  </section>
+<section class="src">
+    <header class="src-head">
+      <h3>How Do Committees Invent?</h3>
+      <p class="meta">Melvin E. Conway &#183; 1968</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>Conway's law</h4>
+        <p>A system's structure tends to mirror the communication structure of the organisation that builds it. Change the team boundaries and the architecture follows; leave them and the old architecture reasserts itself.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>The belief that a repository layout can impose a boundary the runtime does not actually have.</span></p>
+      </article>
+    </div>
+  </section>
+<section class="src">
+    <header class="src-head">
+      <h3>Modern Software Engineering</h3>
+      <p class="meta">David Farley &#183; 2021</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>Manage coupling deliberately</h4>
+        <p>Coupling is the property that determines how much of the system you must understand and coordinate to make a change. Treating it as a first-class design constraint is what keeps change local.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>Change blast radius that grows with the system rather than staying local to the thing being changed.</span></p>
+      </article>
+    </div>
+  </section>
+    </div>
+  </div>
+
+  <div class="band">
+    <p class="rail">Where they compound</p>
+    <div class="col" style="max-width:none">
+      <h2>The overlay</h2>
+      <p class="lede" style="font-size:1rem">
+        The part that isn't in any one book. Each pairing does something neither idea manages alone &#8212;
+        and the red aspect is what actually goes wrong when a team adopts one half of it.
+      </p>
+    </div>
+  </div>
+  <div class="syns" style="margin-top:-3rem; margin-bottom:4.5rem">
+    <article class="syn">
+    <p class="syn-pair"><span>Short-lived branches</span><span><span class="join" aria-hidden="true">+</span>Loosely coupled architecture</span></p>
+    <h3>Trunk-based development needs somewhere to deploy to</h3>
+    <p>Short-lived branches remove the merge queue; independent deployability removes the deploy queue. Together they shorten the whole path from change to production.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Trunk-based development over a tightly coupled runtime doesn't remove contention &#8212; it relocates it from Git, where you can see it, to the deploy queue, where you can't. This is the single most common way the practice is adopted and fails.</span></p>
+  </article>
+<article class="syn">
+    <p class="syn-pair"><span>Loosely coupled architecture</span><span><span class="join" aria-hidden="true">+</span>Split along natural seams</span></p>
+    <h3>The measured outcome and the mechanism that produces it</h3>
+    <p>Accelerate establishes that independent deployability predicts performance; Team Topologies supplies the means &#8212; split along real seams so a team owns something it can change alone.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Loose coupling as an aspiration with no team boundary behind it decays back into coupling, because Conway's law is still running in the background.</span></p>
+  </article>
+<article class="syn">
+    <p class="syn-pair"><span>Conway's law</span><span><span class="join" aria-hidden="true">+</span>Split along natural seams</span></p>
+    <h3>Diagnosis and prescription</h3>
+    <p>Conway explains why an architecture keeps reverting to the shape of the org chart. Fracture planes turn that into a deliberate move: choose the team boundaries you want the architecture to have.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Knowing Conway's law without acting on team boundaries just explains the problem more precisely each time it recurs.</span></p>
+  </article>
+<article class="syn">
+    <p class="syn-pair"><span>Queues grow nonlinearly with utilisation</span><span><span class="join" aria-hidden="true">+</span>Small batches cut cycle time</span></p>
+    <h3>Two levers on the same queue</h3>
+    <p>Queue length responds to both how loaded a shared step is and how large each item is. Batch size is usually the available lever, because reducing the number of teams rarely is.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Cutting batch size while a shared step sits near capacity gives disappointing results &#8212; the wait is dominated by utilisation, not item size.</span></p>
+  </article>
+<article class="syn">
+    <p class="syn-pair"><span>Limit cognitive load per team</span><span><span class="join" aria-hidden="true">+</span>Prefer service over collaboration</span></p>
+    <h3>Why a platform reduces coordination rather than adding a team</h3>
+    <p>Cognitive load explains why coordination cost climbs; consuming a capability as a service is the interaction mode that lowers it, by removing the need to hold that part of the system in mind at all.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Naming cognitive load without changing how teams interact turns it into vocabulary for the problem rather than a fix.</span></p>
+  </article>
+<article class="syn">
+    <p class="syn-pair"><span>Small batches cut cycle time</span><span><span class="join" aria-hidden="true">+</span>One automated path to production</span></p>
+    <h3>Small batches only pay off through a fast path</h3>
+    <p>Shrinking batches raises the number of trips through the pipeline, so the pipeline's speed and automation set the ceiling on the benefit.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Smaller batches pushed through a slow, partly manual promotion path multiply the manual work and can make throughput worse.</span></p>
+  </article>
+<article class="syn">
+    <p class="syn-pair"><span>Separate deploy from release</span><span><span class="join" aria-hidden="true">+</span>Short-lived branches</span></p>
+    <h3>Removes the last defence of the long-lived branch</h3>
+    <p>Toggles decouple integration from feature completeness, so 'it isn't finished' stops being a reason to hold work on a branch.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Mandating short-lived branches without a way to ship unfinished work safely pushes teams into either premature release or covert long-lived branches.</span></p>
+  </article>
+  </div>
+
+  <div class="band">
+    <p class="rail">Bindings</p>
+    <div class="col" style="max-width:none">
+      <h2>How it reaches the board</h2>
+      <p class="lede" style="font-size:1rem">
+        Every dimension Signal Box scores, and every mitigation it offers, traces to a specific idea.
+      </p>
+      <div class="tbl-scroll">
+        <table>
+          <thead><tr><th>Contention dimension</th><th>What it measures</th><th>Grounded in</th></tr></thead>
+          <tbody><tr>
+    <td class="k">Merge / integration</td>
+    <td class="d">Conflicts, rebases, back-promotion</td>
+    <td><span class="tag">Short-lived branches</span> <span class="tag">Small batches cut cycle time</span></td>
+  </tr>
+<tr>
+    <td class="k">Deploy</td>
+    <td class="d">Shared runtime collisions, deploy queue</td>
+    <td><span class="tag">Loosely coupled architecture</span> <span class="tag">Conway's law</span></td>
+  </tr>
+<tr>
+    <td class="k">Environment</td>
+    <td class="d">Sandbox and test env queuing</td>
+    <td><span class="tag">One automated path to production</span> <span class="tag">Queues grow nonlinearly with utilisation</span></td>
+  </tr>
+<tr>
+    <td class="k">Coordination</td>
+    <td class="d">Release trains, cross-team sync</td>
+    <td><span class="tag">Limit cognitive load per team</span> <span class="tag">Queues grow nonlinearly with utilisation</span></td>
+  </tr></tbody>
+        </table>
+      </div>
+      <div class="tbl-scroll" style="margin-top:2.5rem">
+        <table>
+          <thead><tr><th>Mitigation</th><th>What it removes</th><th>Grounded in</th></tr></thead>
+          <tbody><tr>
+    <td class="k">Merge queue / CI gating</td>
+    <td class="d">Big-bang merges and the back-promotion tax that follows them.</td>
+    <td><span class="tag">Short-lived branches</span><span class="src-ref">Accelerate: The Science of Lean Software and DevOps</span></td>
+  </tr>
+<tr>
+    <td class="k">Modular metadata (packages)</td>
+    <td class="d">Deploy-time collisions and release windows. This is the lever that structurally reduces contention rather than relocating it.</td>
+    <td><span class="tag">Loosely coupled architecture</span><span class="src-ref">Accelerate: The Science of Lean Software and DevOps</span></td>
+  </tr>
+<tr>
+    <td class="k">Metadata ownership map</td>
+    <td class="d">Ambiguous ownership of shared components, and the cherry-picking accidents that follow it.</td>
+    <td><span class="tag">Make the team boundary explicit</span><span class="src-ref">Team Topologies</span></td>
+  </tr>
+<tr>
+    <td class="k">Scratch org pools</td>
+    <td class="d">Environment booking queues and the drift between what was tested and what ships.</td>
+    <td><span class="tag">One automated path to production</span><span class="src-ref">Continuous Delivery</span></td>
+  </tr>
+<tr>
+    <td class="k">Feature flags</td>
+    <td class="d">The excuse for long-lived branches &#8212; 'we can't merge, it isn't finished'.</td>
+    <td><span class="tag">Separate deploy from release</span><span class="src-ref">Continuous Delivery</span></td>
+  </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <p class="rail">Order of work</p>
+    <div class="col" style="max-width:none">
+      <h2>How the ideas become a sequence</h2>
+      <p class="lede" style="font-size:1rem">
+        The pairings above are not only explanatory &mdash; they decide what has to happen
+        first. Each row below is an ordering rule the board applies when it recommends a
+        path, and the idea it is derived from.
+      </p>
+      <div class="tbl-scroll">
+        <table class="wide">
+          <thead><tr><th>Rule</th><th>Why</th><th>Derived from</th></tr></thead>
+          <tbody><tr>
+    <td class="k">Modular metadata (packages) needs Metadata ownership map first<span class="src-ref">Order</span></td>
+    <td class="d">You cannot split what nobody owns &#8212; the boundary has to exist before the modules do, or the split decays back into coupling.</td>
+    <td><span class="tag">Loosely coupled architecture + Split along natural seams</span></td>
+  </tr>
+<tr>
+    <td class="k">Merge queue / CI gating without Modular metadata (packages)<span class="src-ref">Caution</span></td>
+    <td class="d">On a shared runtime this shortens the merge queue without shortening the deploy queue &#8212; real, but it moves the wait rather than removing it.</td>
+    <td><span class="tag">Short-lived branches + Loosely coupled architecture</span></td>
+  </tr>
+<tr>
+    <td class="k">Feature flags without Merge queue / CI gating<span class="src-ref">Caution</span></td>
+    <td class="d">Shipping dark pays off once work integrates continuously; without a gated merge path the flag just hides an unintegrated branch.</td>
+    <td><span class="tag">Separate deploy from release + Short-lived branches</span></td>
+  </tr></tbody>
+        </table>
+      </div>
+      <p class="lede" style="font-size:0.95rem; margin-top:1.5rem">
+        The board also puts a duration against each move. Those are judgment with no source
+        behind them &mdash; unlike the model&rsquo;s exponents, a duration reads as a commitment, so
+        they are shown as a scale rather than a date. The sequence and the relative sizes are
+        the defensible part.
+      </p>
+    </div>
+  </div>
+
+  <div class="band">
+    <p class="rail">Reading it</p>
+    <div class="col">
+      <h2>What this page is not</h2>
+      <p>It is not a claim that Signal Box is measured. The board is a conversation instrument: it
+      makes the shape of a delivery problem visible and gives it a defensible vocabulary. The
+      arithmetic is directional.</p>
+      <p>Two things it is useful for. First, naming what a team already feels &#8212; that adding people
+      to a shared runtime stopped helping a while ago, and why that isn't a failure of discipline.
+      Second, separating the levers that relocate contention from the one that removes it: nothing
+      in this canon suggests a branching strategy can substitute for independent deployability.</p>
+      <footer>
+        <p>Generated from the Signal Box concept registry. 13 concepts,
+        6 sources, 7 pairings.</p>
+      </footer>
+    </div>
+  </div>
+
+</div>
