@@ -190,13 +190,27 @@ asymptotically and stay ordered. Hard-clipping used to destroy the ranking
 exactly where the argument matters most. Where a dimension is past the end of the
 scale the gauge carries a `+` and the uncompressed figure.
 
-### What is still weak
+### Cost is derived, and split by kind
 
-The cost figure still uses a flat assumption that full contention wastes 35% of
-capacity. It is the single biggest lever on the money number and it has no
-source behind it — the model now predicts real waits, so this should be derived
-from them (Little's Law) rather than assumed. Effort durations in the plan are
-judgment too, as stated there.
+The money figure used to be `total/100 * 0.35` — a flat guess that scaled the
+whole number linearly. It is now computed from the predicted waits, as three
+things that are each what they claim to be:
+
+- **conflict rework** — hours engineers genuinely spend resolving conflicts
+- **coordination** — hours genuinely spent keeping cross-team links alive
+- **blocked waiting** — time a team cannot use because it has no environment,
+  net of what it redirects elsewhere
+
+The deploy queue is deliberately **absent** from the money figure. A change
+queueing for production does not consume the team's hours — they move on to the
+next thing. It costs **lead time**, which is reported separately, because it is
+a time-to-market cost rather than a payroll one. This distinction is what the
+flat model could not express: moving off a single shared org barely changes
+engineer-days and improves lead time by an order of magnitude.
+
+One guess remains, and it is at least nameable: how much of blocked time a team
+successfully redirects (`blockedRecovery`, currently 0.7). Effort durations in
+the plan are judgment too, as stated there.
 
 The absolute numbers have no external meaning. The ordering, the relative sizes
 and the shape are the defensible parts; calibrate against real merge-conflict

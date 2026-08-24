@@ -140,12 +140,27 @@
               <label class="ctl-row"><span>People per team</span><input type="number" id="teamSize" min="1" max="20" step="1" value="6" /></label>
               <label class="ctl-row"><span>Loaded day rate ($)</span><input type="number" id="dayRate" min="100" max="5000" step="50" value="1200" /></label>
               <label class="ctl-row"><span>Working days / month</span><input type="number" id="workDays" min="10" max="25" step="1" value="20" /></label>
-              <p class="impact-note">Assumes up to 35% of capacity is lost at full contention — an assumption to tune, not a measurement.</p>
+              <p class="impact-note">
+                Derived from the predicted waits, not assumed. Rework and coordination are hours
+                engineers actually spend; blocked time is what a team loses waiting for an
+                environment, net of what it redirects elsewhere.
+              </p>
             </div>
             <div class="impact-stats">
               <div class="stat"><p class="mono-label dim">capacity lost</p><p class="stat-val"><span id="impLost">0</span>%</p></div>
               <div class="stat"><p class="mono-label dim">engineer-days / month</p><p class="stat-val" id="impDays">0</p></div>
               <div class="stat"><p class="mono-label dim">cost / month</p><p class="stat-val">$<span id="impCost">0</span></p></div>
+              <div class="stat stat-lead">
+                <p class="mono-label dim">merged &rarr; live</p>
+                <p class="stat-val" id="impLead">0</p>
+                <p class="stat-note mono-label dim">
+                  A deploy queue costs this, not payroll &mdash; the team moves on, the change doesn't.
+                </p>
+              </div>
+              <div class="stat stat-break">
+                <p class="mono-label dim">where it goes</p>
+                <div class="breakdown" id="impBreak"></div>
+              </div>
             </div>
           </div>
         </section>

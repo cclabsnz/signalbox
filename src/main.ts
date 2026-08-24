@@ -118,6 +118,24 @@ function render() {
   $("impLost").textContent = String(im.lostPct);
   $("impDays").textContent = im.engDaysPerMonth.toLocaleString();
   $("impCost").textContent = im.costPerMonth.toLocaleString();
+  $("impLead").textContent =
+    im.leadTimeDays < 1 ? "< 1 day" : `${Math.round(im.leadTimeDays)} days`;
+
+  const parts: Array<[string, number]> = [
+    ["conflict rework", im.breakdown.rework],
+    ["coordination", im.breakdown.coordination],
+    ["blocked waiting", im.breakdown.blocked],
+  ];
+  const partTotal = parts.reduce((a, [, v]) => a + v, 0) || 1;
+  $("impBreak").innerHTML = parts
+    .map(
+      ([label, v]) => `<div class="bd-row">
+        <span class="bd-label">${esc(label)}</span>
+        <span class="bd-bar"><i style="width:${Math.round((v / partTotal) * 100)}%"></i></span>
+        <span class="bd-val">${v}</span>
+      </div>`
+    )
+    .join("");
 
   $("legend").innerHTML = LEGEND[audience]
     .map(([cls, label]) => `<span><i class="sw ${cls}"></i>${label}</span>`)

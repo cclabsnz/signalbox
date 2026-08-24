@@ -151,8 +151,10 @@ export function computeScores(
   // queue. Splitting repositories genuinely narrows what any one change can
   // collide with.
   const points = integrationPoints(cfg.repo, T);
-  // How many other teams a change can realistically collide with.
-  const collisionScope = Math.max(1, effectiveTeams / points);
+  // How many *other* teams a change can realistically collide with. One team
+  // working alone has nobody to conflict with, and splitting repositories
+  // narrows the field for everyone else.
+  const collisionScope = Math.max(0, (effectiveTeams - 1) / points);
   const pConflict = conflictProbability(lifetime, collisionScope + 1, p);
   const mergeWait = p.cleanMergeHours + pConflict * conflictCost(lifetime, p);
 
@@ -283,28 +285,95 @@ export interface ImpactInputs {
 }
 
 export interface Impact {
+  people: number;
+  /** Share of engineering capacity consumed by contention. */
   lostPct: number;
   engDaysPerMonth: number;
   costPerMonth: number;
-  people: number;
+  /**
+   * Days a change spends waiting between being written and reaching
+   * production. A deploy queue costs this rather than engineer-days: the team
+   * moves on to the next thing, the change does not.
+   */
+  leadTimeDays: number;
+  /** Changes sitting in a queue at any moment — Little's Law, L = lambda*W. */
+  inFlight: number;
+  /** Where the lost capacity goes, in engineer-days a month. */
+  breakdown: { rework: number; coordination: number; blocked: number };
 }
 
-export const WASTE_CEILING = 0.35;
+/**
+ * Cost, derived from the predicted waits rather than assumed.
+ *
+ * This used to be `total/100 * 0.35` — a flat guess that scaled the entire
+ * money figure linearly and had nothing behind it. Now each component is the
+ * thing it actually is:
+ *
+ *  - rework: hours engineers genuinely spend resolving conflicts
+ *  - coordination: hours genuinely spent keeping cross-team links alive
+ *  - blocked: time a team cannot use because it is waiting for an environment,
+ *    less whatever it redirects elsewhere
+ *
+ * The deploy queue is deliberately absent from the money figure. A change
+ * queueing for production does not consume the team's hours — they move on.
+ * It costs lead time, which is reported separately and is a business cost
+ * rather than a payroll one.
+ */
+export function computeImpact(
+  cfg: Config,
+  s: Scores,
+  inp: ImpactInputs,
+  p: ModelParams = DEFAULT_PARAMS
+): Impact {
+  const T = Math.max(1, cfg.teams);
+  const people = T * inp.teamSize;
+  const capacityHours = people * p.hoursPerWeek;
+  const changesPerWeek = T * p.changesPerTeamWeek;
 
-export function computeImpact(cfg: Config, s: Scores, inp: ImpactInputs): Impact {
-  const people = cfg.teams * inp.teamSize;
-  const lostFraction = (s.total / 100) * WASTE_CEILING;
+  // Only the conflict portion of the merge wait is rework; a clean merge is
+  // just the cost of doing business.
+  const reworkHours = changesPerWeek * Math.max(0, s.waits.merge - p.cleanMergeHours);
+
+  // waits.coord is already hours per team per week.
+  const coordinationHours = s.waits.coord * T;
+
+  // A team can be blocked at most its whole week, however long the queue says.
+  const blockedPerTeam = Math.min(
+    p.hoursPerWeek,
+    s.waits.env * p.envRequestsPerTeamWeek
+  );
+  const blockedHours = blockedPerTeam * T * (1 - p.blockedRecovery);
+
+  const rawLost = reworkHours + coordinationHours + blockedHours;
+  const lostHours = Math.min(capacityHours * p.maxLostShare, rawLost);
+  const lostFraction = capacityHours > 0 ? lostHours / capacityHours : 0;
+
   const engDaysPerMonth = Math.round(people * inp.workDays * lostFraction);
+  const scale = lostHours > 0 ? engDaysPerMonth / lostHours : 0;
+
+  const leadTimeDays = (s.waits.merge + s.waits.deploy) / 8;
+
   return {
+    people,
     lostPct: Math.round(lostFraction * 100),
     engDaysPerMonth,
     costPerMonth: Math.round(engDaysPerMonth * inp.dayRate),
-    people,
+    leadTimeDays,
+    inFlight: (changesPerWeek / p.hoursPerWeek) * (s.waits.merge + s.waits.deploy),
+    breakdown: {
+      rework: Math.round(reworkHours * scale),
+      coordination: Math.round(coordinationHours * scale),
+      blocked: Math.round(blockedHours * scale),
+    },
   };
 }
 
 export function execSummary(cfg: Config, _s: Scores, im: Impact): string {
-  return `At ${cfg.teams} team${cfg.teams > 1 ? "s" : ""} with ${STRATEGY_PLAIN[cfg.strategy]}, roughly ${im.lostPct}% of engineering capacity goes to waiting and coordinating — about ${im.engDaysPerMonth.toLocaleString()} engineer-days (≈ $${im.costPerMonth.toLocaleString()}) every month.`;
+  const lead =
+    im.leadTimeDays < 1
+      ? "and a change reaches production the same day it is merged"
+      : `and a change takes about ${Math.round(im.leadTimeDays)} working day${Math.round(im.leadTimeDays) === 1 ? "" : "s"} to get from merged to live`;
+  return `At ${cfg.teams} team${cfg.teams > 1 ? "s" : ""} with ${STRATEGY_PLAIN[cfg.strategy]}, roughly ${im.lostPct}% of engineering capacity goes to conflict rework, coordination and waiting — about ${im.engDaysPerMonth.toLocaleString()} engineer-days (≈ $${im.costPerMonth.toLocaleString()}) a month — ${lead}.`;
 }
 
 /** An insight plus the concept ids that back it — see src/concepts.ts. */

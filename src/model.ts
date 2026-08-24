@@ -55,6 +55,17 @@ export interface ModelParams {
   envRequestsPerTeamWeek: number;
   /** Hours a team holds an environment of weight 1.0 once it has one. */
   envHoldHours: number;
+  /**
+   * Share of blocked time a team successfully redirects to other work.
+   *
+   * This is the one remaining guess in the cost model, and it replaces the old
+   * flat "35% of capacity is lost at full contention". It is at least a
+   * nameable quantity: when a team cannot get an environment, most of that time
+   * goes somewhere useful and some is lost to switching and re-warming context.
+   */
+  blockedRecovery: number;
+  /** Most of a week a team can plausibly lose to contention. */
+  maxLostShare: number;
 }
 
 export const DEFAULT_PARAMS: ModelParams = {
@@ -74,6 +85,8 @@ export const DEFAULT_PARAMS: ModelParams = {
   serviceHoursScale: 1.5,
   envRequestsPerTeamWeek: 0.8,
   envHoldHours: 11,
+  blockedRecovery: 0.7,
+  maxLostShare: 0.6,
 };
 
 /**
