@@ -1,5 +1,6 @@
 import type { Config, Scores, Strategy, ClientContext, Dim } from "./engine";
 import { aspect } from "./engine";
+import { esc } from "./util";
 
 const W = 960;
 const H = 470;
@@ -265,7 +266,7 @@ export function renderTopology(
     gEnvs.push(`<g>
       <rect x="${EX[i]}" y="${EY}" width="${EW}" height="${EH}" rx="8" class="env-box${anno ? " env-annotated" : ""}"/>
       <text x="${EC[i]}" y="${EY + 25}" text-anchor="middle" class="env-title">${title}</text>
-      <text x="${EC[i]}" y="${EY + 46}" text-anchor="middle" class="env-sub">${subtitle}</text>
+      <text x="${EC[i]}" y="${EY + 46}" text-anchor="middle" class="env-sub">${esc(subtitle)}</text>
     </g>`);
   });
 

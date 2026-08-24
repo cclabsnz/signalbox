@@ -148,8 +148,38 @@
           <p class="mono-label">Reading the board</p>
           <ul id="insights"></ul>
         </section>
+
+        <section class="lineage">
+          <p class="mono-label">What this is built on</p>
+          <p class="lineage-lede">
+            The board leans on <span id="srcCount">several</span> bodies of work. They agree with each other more than
+            they overlap — each supplies a piece the others assume. The sources justify the
+            <em>direction</em> of every claim here; the numbers remain judgment.
+          </p>
+          <ul class="sources" id="sources"></ul>
+
+          <p class="mono-label" style="margin-top:2rem">Where the ideas compound</p>
+          <p class="lineage-lede">
+            The part that isn't in any one book. Each pairing does something neither idea
+            manages alone — and the second line is what goes wrong when you adopt only one.
+          </p>
+          <div class="synergies" id="synergies"></div>
+        </section>
       </section>
     </main>
+
+    <dialog id="conceptPanel" class="concept-panel" aria-labelledby="cpName">
+      <button type="button" id="cpClose" class="cp-close" aria-label="Close">×</button>
+      <p class="mono-label" id="cpSource">—</p>
+      <h2 id="cpName">—</h2>
+      <p class="cp-claim" id="cpClaim"></p>
+      <p class="mono-label cp-sub">What it takes off the table</p>
+      <p class="cp-removes" id="cpRemoves"></p>
+      <div id="cpSynergy"></div>
+      <p class="cp-caveat mono-label dim">
+        Supports the direction of the model, not its magnitudes. Paraphrased, not quoted.
+      </p>
+    </dialog>
 
     <footer class="foot">
       <p class="mono-label dim">

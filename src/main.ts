@@ -8,6 +8,8 @@ import {
 import { renderTopology, walkthroughSteps, type Audience } from "./topology";
 import { Traffic } from "./traffic";
 import { initContextLoader } from "./context";
+import { CONCEPTS, DIM_ANCHORS, SOURCES, SYNERGIES, MIT_ANCHORS, cite, conceptById, sourceOf, synergiesFor } from "./concepts";
+import { esc } from "./util";
 import { boardUrl, copyText, decodeBoard, writeHash, DEFAULTS } from "./share";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -52,7 +54,15 @@ for (const m of MITS) {
 }
 function paintMitLabels() {
   mitButtons.forEach((b, i) => {
-    b.innerHTML = `<span class="pip" aria-hidden="true"></span>${audience === "plain" ? MITS[i].plain : MITS[i].label}`;
+    const label = audience === "plain" ? MITS[i].plain : MITS[i].label;
+    // Attribution is plain text, not a chip — a nested button inside a button
+    // would be invalid, and the mitigation toggle owns the click.
+    const src = conceptById(MIT_ANCHORS[MITS[i].key]);
+    b.innerHTML =
+      `<span class="pip" aria-hidden="true"></span>` +
+      `<span class="mit-text">${esc(label)}` +
+      (src ? `<span class="mit-src">${esc(src.name)}</span>` : "") +
+      `</span>`;
   });
 }
 
@@ -109,10 +119,16 @@ function render() {
     .map((d) => {
       const val = scores[d];
       const a = aspect(val);
+      const anchors = DIM_ANCHORS[d]
+        .map((id) => conceptById(id))
+        .filter((c): c is NonNullable<typeof c> => !!c)
+        .map((c) => `<button type="button" class="chip chip-sm" data-concept="${c.id}" title="${esc(cite(c))}">${esc(c.name)}</button>`)
+        .join("");
       return `<div class="gauge">
         <div class="g-top"><span class="g-name">${dimMeta[d].label}</span><span class="g-val">${val}</span></div>
         <div class="g-track"><div class="g-fill" style="width:${val}%;background:${a.color}"></div></div>
         <p class="g-desc">${dimMeta[d].desc}</p>
+        <span class="chips">${anchors}</span>
       </div>`;
     })
     .join("");
@@ -136,7 +152,17 @@ function render() {
     .join("");
 
   $("insights").innerHTML = insights(cfg, scores, ctx)
-    .map((i) => `<li>${i}</li>`)
+    .map((i) => {
+      const chips = i.concepts
+        .map((id) => conceptById(id))
+        .filter((c): c is NonNullable<typeof c> => !!c)
+        .map(
+          (c) =>
+            `<button type="button" class="chip" data-concept="${c.id}" title="${esc(cite(c))}">${esc(c.name)}</button>`
+        )
+        .join("");
+      return `<li>${esc(i.text)}${chips ? `<span class="chips">${chips}</span>` : ""}</li>`;
+    })
     .join("");
 }
 
@@ -259,6 +285,78 @@ $("ctxClear").addEventListener("click", () => {
   $("ctxZone").hidden = false;
   setShareAvailability();
   render();
+});
+
+/* --- concept lineage ----------------------------------------------------- */
+
+// Static content — rendered once, not per board change.
+$("srcCount").textContent = String(SOURCES.length);
+$("sources").innerHTML = SOURCES.map((s) => {
+  const used = CONCEPTS.filter((c) => c.source === s.id).length;
+  const title = s.url
+    ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`
+    : esc(s.title);
+  return `<li>
+    <span class="src-title">${title}</span>
+    <span class="src-meta mono-label dim">${esc(s.authors)} · ${s.year} · ${used} concept${used === 1 ? "" : "s"}</span>
+  </li>`;
+}).join("");
+
+$("synergies").innerHTML = SYNERGIES.map((sy) => {
+  const a = conceptById(sy.a);
+  const b = conceptById(sy.b);
+  if (!a || !b) return "";
+  return `<article class="syn">
+    <p class="syn-pair">
+      <button type="button" class="chip" data-concept="${a.id}" title="${esc(cite(a))}">${esc(a.name)}</button>
+      <span class="syn-x" aria-hidden="true">×</span>
+      <button type="button" class="chip" data-concept="${b.id}" title="${esc(cite(b))}">${esc(b.name)}</button>
+    </p>
+    <p class="syn-title">${esc(sy.title)}</p>
+    <p class="syn-claim">${esc(sy.claim)}</p>
+    <p class="syn-alone"><span class="mono-label dim">On its own</span>${esc(sy.alone)}</p>
+  </article>`;
+}).join("");
+
+const panel = $<HTMLDialogElement>("conceptPanel");
+
+function openConcept(id: string) {
+  const c = conceptById(id);
+  if (!c) return;
+  const src = sourceOf(c);
+  $("cpSource").textContent = src ? `${src.authors} · ${src.title} · ${src.year}` : c.source;
+  $("cpName").textContent = c.name;
+  $("cpClaim").textContent = audience === "plain" ? c.plainClaim : c.claim;
+  $("cpRemoves").textContent = c.removes;
+
+  const pairs = synergiesFor(c.id);
+  $("cpSynergy").innerHTML = pairs.length
+    ? `<p class="mono-label cp-sub">Compounds with</p>` +
+      pairs
+        .map((sy) => {
+          const other = conceptById(sy.a === c.id ? sy.b : sy.a);
+          if (!other) return "";
+          return `<div class="cp-syn">
+            <button type="button" class="chip" data-concept="${other.id}">${esc(other.name)}</button>
+            <p>${esc(sy.claim)}</p>
+          </div>`;
+        })
+        .join("")
+    : "";
+
+  if (!panel.open) panel.showModal();
+}
+
+// One delegated listener covers every chip — insights, gauges, synergy cards,
+// and the chips inside the panel itself (which re-target it).
+document.addEventListener("click", (e) => {
+  const chip = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-concept]");
+  if (chip?.dataset.concept) openConcept(chip.dataset.concept);
+});
+$("cpClose").addEventListener("click", () => panel.close());
+panel.addEventListener("click", (e) => {
+  // Click outside the panel body (on the backdrop) closes it.
+  if (e.target === panel) panel.close();
 });
 
 /* --- shareable board links ---------------------------------------------- */

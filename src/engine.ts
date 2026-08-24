@@ -190,35 +190,67 @@ export function execSummary(cfg: Config, _s: Scores, im: Impact): string {
   return `At ${cfg.teams} team${cfg.teams > 1 ? "s" : ""} with ${STRATEGY_PLAIN[cfg.strategy]}, roughly ${im.lostPct}% of engineering capacity goes to waiting and coordinating — about ${im.engDaysPerMonth.toLocaleString()} engineer-days (≈ $${im.costPerMonth.toLocaleString()}) every month.`;
 }
 
-export function insights(cfg: Config, s: Scores, ctx: ClientContext | null): string[] {
-  const out: string[] = [];
+/** An insight plus the concept ids that back it — see src/concepts.ts. */
+export interface Insight {
+  text: string;
+  concepts: string[];
+}
+
+export function insights(cfg: Config, s: Scores, ctx: ClientContext | null): Insight[] {
+  const out: Insight[] = [];
   const m = cfg.mitigations;
   const c = RUNTIMES.find((r) => r.id === cfg.runtime)?.coupling ?? 1;
+  const add = (text: string, ...concepts: string[]) => out.push({ text, concepts });
 
   if (cfg.repo === "multi" && c === 1)
-    out.push(
-      "Multi-repo does not partition a single org. Repos merge cleanly while profiles, layouts, and flexipages still collide at deploy time — contention moves from Git, where you can see it, to the deploy queue, where you can't."
+    add(
+      "Multi-repo does not partition a single org. Repos merge cleanly while profiles, layouts, and flexipages still collide at deploy time — contention moves from Git, where you can see it, to the deploy queue, where you can't.",
+      "conways-law", "fracture-planes"
     );
   if (cfg.strategy === "envbr")
-    out.push(
-      "Long-lived environment branches guarantee divergence. Back-promotion becomes a standing job past roughly three teams, and every hotfix must land in every branch."
+    add(
+      "Long-lived environment branches guarantee divergence. Back-promotion becomes a standing job past roughly three teams, and every hotfix must land in every branch.",
+      "short-lived-branches", "conways-law"
     );
   if (cfg.strategy === "gitflow" && cfg.teams >= 4)
-    out.push("GitFlow integration pain scales roughly with the square of team count — every long-lived branch is deferred merging, with interest.");
+    add(
+      "GitFlow integration pain scales roughly with the square of team count — every long-lived branch is deferred merging, with interest.",
+      "queueing-utilisation", "short-lived-branches"
+    );
   if (cfg.strategy === "release" && !m.has("own"))
-    out.push("Release branches over shared Salesforce metadata mean component cherry-picking — an ownership map is the minimum to make that survivable.");
+    add(
+      "Release branches over shared Salesforce metadata mean component cherry-picking — an ownership map is the minimum to make that survivable.",
+      "team-api", "fracture-planes"
+    );
   if (cfg.strategy === "trunk" && !m.has("mq") && cfg.teams >= 5)
-    out.push("Trunk-based at this scale needs a merge queue with CI gating — otherwise trunk itself becomes the queue.");
+    add(
+      "Trunk-based at this scale needs a merge queue with CI gating — otherwise trunk itself becomes the queue.",
+      "batch-size", "queueing-utilisation"
+    );
   if (!m.has("pkg") && cfg.teams >= 4 && c >= 0.55)
-    out.push("Modularising the metadata (unlocked packages, clear domain boundaries) is the only lever that structurally reduces deploy contention while teams share an org.");
+    add(
+      "Modularising the metadata (unlocked packages, clear domain boundaries) is the only lever that structurally reduces deploy contention while teams share an org.",
+      "loose-coupling", "fracture-planes", "coupling-cohesion"
+    );
   if (s.env >= 50 && !m.has("scratch"))
-    out.push("Shared sandboxes are a hidden serialization point — scratch org pools or per-team dev sandboxes relieve the queue without adding long-lived branches.");
+    add(
+      "Shared sandboxes are a hidden serialization point — scratch org pools or per-team dev sandboxes relieve the queue without adding long-lived branches.",
+      "deployment-pipeline", "wip-limits"
+    );
+  if (cfg.teams >= 7 && s.coord >= 45)
+    add(
+      "Past roughly this size, coordination stops being a scheduling problem and becomes a cognitive load problem — more ceremony raises the cost rather than lowering it.",
+      "cognitive-load", "x-as-a-service"
+    );
   for (const k of ctx?.constraints ?? []) {
-    if (k.note) out.push(`${k.label}: ${k.note}`);
+    if (k.note) add(`${k.label}: ${k.note}`);
   }
   if (s.total < 32)
-    out.push("This shape scales. Protect it: keep branches short-lived, deploys small and frequent, and resist adding long-lived branches when pressure rises.");
+    add(
+      "This shape scales. Protect it: keep branches short-lived, deploys small and frequent, and resist adding long-lived branches when pressure rises.",
+      "short-lived-branches", "batch-size"
+    );
   if (out.length === 0)
-    out.push("A workable middle ground — the risk is drift. Revisit whenever team count or release cadence changes.");
+    add("A workable middle ground — the risk is drift. Revisit whenever team count or release cadence changes.");
   return out.slice(0, 5);
 }
