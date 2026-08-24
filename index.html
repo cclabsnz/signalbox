@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Signal Box — release strategy contention simulator</title>
+    <meta name="description" content="See where merge, deploy, environment, and coordination contention lands for each branching strategy — in plain English or engineer mode. Modelled for Salesforce single-org development, extensible to any stack." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="mast-left">
+        <p class="mono-label">Signal box / rel. 0.2</p>
+        <h1>Where does your<br />contention <em>live?</em></h1>
+        <p class="lede">
+          Branching strategies don't remove contention — they decide where work queues.
+          Pick a strategy, add teams, and watch changes stack up behind the signals.
+          No jargon required: switch to plain English and press "explain this board".
+        </p>
+      </div>
+      <div class="mast-right">
+        <p class="mono-label" id="clock">—</p>
+        <p class="mono-label dim">changes on the board: <span id="dotcount">0</span></p>
+      </div>
+    </header>
+
+    <main class="board">
+      <aside class="lever-frame" aria-label="Controls">
+        <section>
+          <p class="mono-label">00 / Audience</p>
+          <div class="seg" role="group" aria-label="Audience mode">
+            <button type="button" id="audPlain" class="seg-btn" aria-pressed="true">Plain English</button>
+            <button type="button" id="audExpert" class="seg-btn" aria-pressed="false">Engineer</button>
+          </div>
+        </section>
+        <section>
+          <p class="mono-label">01 / Strategy</p>
+          <select id="strategy" aria-label="Branching strategy">
+            <option value="trunk" selected>Trunk-based (short-lived)</option>
+            <option value="release">Main + release branches</option>
+            <option value="gitflow">GitFlow (long-lived)</option>
+            <option value="envbr">Environment branches</option>
+          </select>
+          <p class="strategy-plain mono-label dim" id="strategyPlain"></p>
+        </section>
+        <section>
+          <p class="mono-label">02 / Traffic</p>
+          <label class="ctl-row">
+            <span>Teams</span>
+            <input type="range" id="teams" min="1" max="12" step="1" value="4" />
+            <output id="teamsOut">4</output>
+          </label>
+          <label class="ctl-row">
+            <span>Repo model</span>
+            <select id="repo">
+              <option value="mono" selected>Monorepo</option>
+              <option value="multi">Multi-repo</option>
+              <option value="hybrid">Monorepo + packages</option>
+            </select>
+          </label>
+          <label class="ctl-row">
+            <span>Deploy target</span>
+            <select id="runtime"></select>
+          </label>
+        </section>
+        <section>
+          <p class="mono-label">03 / Mitigations</p>
+          <div id="mitigations" class="mit-list"></div>
+        </section>
+        <section>
+          <p class="mono-label">04 / Client context</p>
+          <div id="ctxZone" class="ctx-zone" tabindex="0" role="button" aria-label="Load a client context JSON file">
+            <p>Drop a context <code>.json</code><br />or click to browse</p>
+            <p class="ctx-note">Stays in your browser. Nothing is uploaded — there's no server to upload to.</p>
+          </div>
+          <input type="file" id="ctxInput" accept=".json,application/json" hidden />
+          <div id="ctxActive" class="ctx-active" hidden>
+            <span id="ctxName"></span>
+            <button id="ctxClear" type="button">Unload</button>
+          </div>
+          <p id="ctxError" class="ctx-error" role="alert" hidden></p>
+        </section>
+      </aside>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="verdict-block">
+            <p class="mono-label">Board verdict</p>
+            <p class="verdict" id="verdict">—</p>
+          </div>
+          <div class="score-block">
+            <p class="mono-label">Contention</p>
+            <p class="big-score"><span id="total">0</span><span class="denom">/100</span></p>
+          </div>
+        </div>
+        <p class="exec-summary" id="execSummary"></p>
+
+        <div class="board-actions">
+          <button type="button" id="walkBtn" class="walk-btn">Explain this board, step by step</button>
+          <button type="button" id="shareBtn" class="walk-btn share-btn">
+            <span class="share-label">Copy a link to this board</span>
+          </button>
+          <span class="sr-only" id="shareStatus" role="status" aria-live="polite"></span>
+          <p class="share-note mono-label dim" id="shareNote" hidden>
+            Link sharing is off while a client context is loaded — unload it to share the settings alone.
+          </p>
+        </div>
+        <div id="walkCard" class="walk-card" hidden>
+          <p class="mono-label" id="walkPos">1 / 6</p>
+          <p class="walk-title" id="walkTitle"></p>
+          <p class="walk-text" id="walkText"></p>
+          <div class="walk-nav">
+            <button type="button" id="walkPrev">Back</button>
+            <button type="button" id="walkNext">Next</button>
+            <button type="button" id="walkExit" class="walk-exit">Done</button>
+          </div>
+        </div>
+
+        <div id="diagram" class="diagram" aria-live="polite"></div>
+        <div class="legend mono-label dim" id="legend"></div>
+
+        <div class="gauges" id="gauges"></div>
+
+        <section class="impact">
+          <p class="mono-label">What this costs</p>
+          <div class="impact-grid">
+            <div class="impact-inputs">
+              <label class="ctl-row"><span>People per team</span><input type="number" id="teamSize" min="1" max="20" step="1" value="6" /></label>
+              <label class="ctl-row"><span>Loaded day rate ($)</span><input type="number" id="dayRate" min="100" max="5000" step="50" value="1200" /></label>
+              <label class="ctl-row"><span>Working days / month</span><input type="number" id="workDays" min="10" max="25" step="1" value="20" /></label>
+              <p class="impact-note">Assumes up to 35% of capacity is lost at full contention — an assumption to tune, not a measurement.</p>
+            </div>
+            <div class="impact-stats">
+              <div class="stat"><p class="mono-label dim">capacity lost</p><p class="stat-val"><span id="impLost">0</span>%</p></div>
+              <div class="stat"><p class="mono-label dim">engineer-days / month</p><p class="stat-val" id="impDays">0</p></div>
+              <div class="stat"><p class="mono-label dim">cost / month</p><p class="stat-val">$<span id="impCost">0</span></p></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="hotspots">
+          <p class="mono-label" id="spotsHead">Signals at caution or danger</p>
+          <div id="spots"></div>
+        </section>
+        <section class="insights">
+          <p class="mono-label">Reading the board</p>
+          <ul id="insights"></ul>
+        </section>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p class="mono-label dim">
+        The exponents are opinion shaped like research, not measurements — calibrate with your own merge and deploy data before betting a program on them.
+      </p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

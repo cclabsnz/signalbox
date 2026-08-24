@@ -1,0 +1,224 @@
+export type Strategy = "trunk" | "release" | "gitflow" | "envbr";
+export type RepoModel = "mono" | "multi" | "hybrid";
+export type Mitigation = "mq" | "pkg" | "own" | "scratch" | "flags";
+
+export interface RuntimeDef {
+  id: string;
+  label: string;
+  coupling: number;
+}
+
+export const RUNTIMES: RuntimeDef[] = [
+  { id: "single-org", label: "Single Salesforce org", coupling: 1.0 },
+  { id: "multi-org", label: "Multiple Salesforce orgs", coupling: 0.55 },
+  { id: "independent", label: "Independent runtimes", coupling: 0.2 },
+];
+
+export interface Config {
+  strategy: Strategy;
+  repo: RepoModel;
+  teams: number;
+  runtime: string;
+  mitigations: Set<Mitigation>;
+}
+
+export interface Scores {
+  merge: number;
+  deploy: number;
+  env: number;
+  coord: number;
+  total: number;
+  verdict: { label: string; tone: "green" | "amber" | "red" };
+  bottleneck: keyof Pick<Scores, "merge" | "deploy" | "env" | "coord">;
+}
+
+export type Dim = "merge" | "deploy" | "env" | "coord";
+
+export const DIM_META: Record<Dim, { label: string; desc: string }> = {
+  merge: { label: "Merge / integration", desc: "Conflicts, rebases, back-promotion" },
+  deploy: { label: "Deploy", desc: "Shared runtime collisions, deploy queue" },
+  env: { label: "Environment", desc: "Sandbox and test env queuing" },
+  coord: { label: "Coordination", desc: "Release trains, cross-team sync" },
+};
+
+const BRANCH_FACTORS: Record<Strategy, Record<Dim, number>> = {
+  trunk: { merge: 1.0, deploy: 1.0, env: 0.9, coord: 1.0 },
+  release: { merge: 1.6, deploy: 1.45, env: 1.2, coord: 1.5 },
+  gitflow: { merge: 2.2, deploy: 1.7, env: 1.5, coord: 2.0 },
+  envbr: { merge: 2.8, deploy: 2.1, env: 2.0, coord: 2.3 },
+};
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+function repoFactors(repo: RepoModel, c: number): Record<Dim, number> {
+  switch (repo) {
+    case "mono":
+      return { merge: 1.25, deploy: 0.95, env: 1.0, coord: 0.9 };
+    case "multi":
+      return { merge: 0.7, deploy: lerp(0.7, 1.5, c), env: 1.1, coord: 1.0 + 0.35 * c };
+    case "hybrid":
+      return { merge: 0.95, deploy: 0.8, env: 1.0, coord: 1.0 };
+  }
+}
+
+export interface ClientContext {
+  version: 1;
+  name: string;
+  confidential?: boolean;
+  defaults?: Partial<{
+    teams: number;
+    strategy: Strategy;
+    repo: RepoModel;
+    runtime: string;
+    mitigations: Mitigation[];
+  }>;
+  constraints?: Array<{
+    id: string;
+    label: string;
+    affects: Partial<Record<Dim, number>>;
+    note?: string;
+  }>;
+  annotations?: Array<{ target: string; text: string }>;
+}
+
+export function validateContext(raw: unknown): ClientContext {
+  const c = raw as ClientContext;
+  if (!c || typeof c !== "object") throw new Error("Not a JSON object");
+  if (c.version !== 1) throw new Error("Unsupported context version — expected version: 1");
+  if (typeof c.name !== "string" || !c.name.trim()) throw new Error("Context needs a name");
+  for (const k of c.constraints ?? []) {
+    if (!k.id || !k.label || typeof k.affects !== "object")
+      throw new Error(`Constraint "${k.id ?? "?"}" needs id, label, affects`);
+  }
+  return c;
+}
+
+export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
+  const T = cfg.teams;
+  const c = RUNTIMES.find((r) => r.id === cfg.runtime)?.coupling ?? 1;
+  const bf = BRANCH_FACTORS[cfg.strategy];
+  const rf = repoFactors(cfg.repo, c);
+  const m = cfg.mitigations;
+
+  let merge = (6.5 * Math.pow(T, 1.35) * bf.merge * rf.merge) / 3.2;
+  let deploy = (8 * Math.pow(T, 1.3) * bf.deploy * rf.deploy * (0.3 + 0.7 * c)) / 3.2;
+  let env = (8 * Math.pow(T, 1.15) * bf.env * rf.env) / 2.6;
+  let coord = (6 * Math.pow(T, 1.25) * bf.coord * rf.coord) / 2.8;
+
+  if (m.has("mq")) { merge *= 0.55; coord *= 0.9; }
+  if (m.has("pkg")) { merge *= 0.85; deploy *= 0.55; coord *= 0.85; }
+  if (m.has("own")) { merge *= 0.75; deploy *= 0.8; }
+  if (m.has("scratch")) { env *= 0.5; }
+  if (m.has("flags")) { deploy *= 0.75; merge *= 0.9; coord *= 0.9; }
+
+  const vals: Record<Dim, number> = { merge, deploy, env, coord };
+  for (const k of ctx?.constraints ?? []) {
+    for (const [dim, mult] of Object.entries(k.affects) as [Dim, number][]) {
+      vals[dim] *= mult;
+    }
+  }
+
+  const clamp = (v: number) => Math.min(100, Math.round(v));
+  const out = {
+    merge: clamp(vals.merge),
+    deploy: clamp(vals.deploy),
+    env: clamp(vals.env),
+    coord: clamp(vals.coord),
+  };
+  const total = Math.round((out.merge + out.deploy + out.env + out.coord) / 4);
+  const dims: Dim[] = ["merge", "deploy", "env", "coord"];
+  const bottleneck = dims.reduce((a, b) => (out[b] > out[a] ? b : a));
+
+  let verdict: Scores["verdict"];
+  if (total < 32) verdict = { label: "Line clear — scales", tone: "green" };
+  else if (total < 52) verdict = { label: "Scales with discipline", tone: "amber" };
+  else if (total < 70) verdict = { label: "Fragile past this point", tone: "amber" };
+  else verdict = { label: "Contention wall", tone: "red" };
+
+  return { ...out, total, verdict, bottleneck };
+}
+
+export function aspect(v: number): { color: string; label: string } {
+  if (v < 30) return { color: "var(--sig-green)", label: "clear" };
+  if (v < 50) return { color: "var(--sig-amber)", label: "caution" };
+  if (v < 70) return { color: "var(--sig-red2)", label: "serious" };
+  return { color: "var(--sig-red)", label: "danger" };
+}
+
+export const PLAIN_DIM_META: Record<Dim, { label: string; desc: string }> = {
+  merge: { label: "Waiting to combine work", desc: "Teams' changes queue to be joined together" },
+  deploy: { label: "Waiting to ship", desc: "Finished work queues to reach shared systems" },
+  env: { label: "Waiting for test environments", desc: "Teams queue for shared testing space" },
+  coord: { label: "Time lost to coordination", desc: "Meetings, release planning, chasing dependencies" },
+};
+
+export const STRATEGY_PLAIN: Record<Strategy, string> = {
+  trunk: "one shared line, small frequent changes",
+  release: "a frozen copy made for each release",
+  gitflow: "multiple long-lived holding branches",
+  envbr: "a separate copy per environment",
+};
+
+export interface ImpactInputs {
+  teamSize: number;
+  dayRate: number;
+  workDays: number;
+}
+
+export interface Impact {
+  lostPct: number;
+  engDaysPerMonth: number;
+  costPerMonth: number;
+  people: number;
+}
+
+export const WASTE_CEILING = 0.35;
+
+export function computeImpact(cfg: Config, s: Scores, inp: ImpactInputs): Impact {
+  const people = cfg.teams * inp.teamSize;
+  const lostFraction = (s.total / 100) * WASTE_CEILING;
+  const engDaysPerMonth = Math.round(people * inp.workDays * lostFraction);
+  return {
+    lostPct: Math.round(lostFraction * 100),
+    engDaysPerMonth,
+    costPerMonth: Math.round(engDaysPerMonth * inp.dayRate),
+    people,
+  };
+}
+
+export function execSummary(cfg: Config, _s: Scores, im: Impact): string {
+  return `At ${cfg.teams} team${cfg.teams > 1 ? "s" : ""} with ${STRATEGY_PLAIN[cfg.strategy]}, roughly ${im.lostPct}% of engineering capacity goes to waiting and coordinating — about ${im.engDaysPerMonth.toLocaleString()} engineer-days (≈ $${im.costPerMonth.toLocaleString()}) every month.`;
+}
+
+export function insights(cfg: Config, s: Scores, ctx: ClientContext | null): string[] {
+  const out: string[] = [];
+  const m = cfg.mitigations;
+  const c = RUNTIMES.find((r) => r.id === cfg.runtime)?.coupling ?? 1;
+
+  if (cfg.repo === "multi" && c === 1)
+    out.push(
+      "Multi-repo does not partition a single org. Repos merge cleanly while profiles, layouts, and flexipages still collide at deploy time — contention moves from Git, where you can see it, to the deploy queue, where you can't."
+    );
+  if (cfg.strategy === "envbr")
+    out.push(
+      "Long-lived environment branches guarantee divergence. Back-promotion becomes a standing job past roughly three teams, and every hotfix must land in every branch."
+    );
+  if (cfg.strategy === "gitflow" && cfg.teams >= 4)
+    out.push("GitFlow integration pain scales roughly with the square of team count — every long-lived branch is deferred merging, with interest.");
+  if (cfg.strategy === "release" && !m.has("own"))
+    out.push("Release branches over shared Salesforce metadata mean component cherry-picking — an ownership map is the minimum to make that survivable.");
+  if (cfg.strategy === "trunk" && !m.has("mq") && cfg.teams >= 5)
+    out.push("Trunk-based at this scale needs a merge queue with CI gating — otherwise trunk itself becomes the queue.");
+  if (!m.has("pkg") && cfg.teams >= 4 && c >= 0.55)
+    out.push("Modularising the metadata (unlocked packages, clear domain boundaries) is the only lever that structurally reduces deploy contention while teams share an org.");
+  if (s.env >= 50 && !m.has("scratch"))
+    out.push("Shared sandboxes are a hidden serialization point — scratch org pools or per-team dev sandboxes relieve the queue without adding long-lived branches.");
+  for (const k of ctx?.constraints ?? []) {
+    if (k.note) out.push(`${k.label}: ${k.note}`);
+  }
+  if (s.total < 32)
+    out.push("This shape scales. Protect it: keep branches short-lived, deploys small and frequent, and resist adding long-lived branches when pressure rises.");
+  if (out.length === 0)
+    out.push("A workable middle ground — the risk is drift. Revisit whenever team count or release cadence changes.");
+  return out.slice(0, 5);
+}

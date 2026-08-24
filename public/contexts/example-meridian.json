@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Meridian Bank (example)",
+  "confidential": false,
+  "defaults": {
+    "teams": 6,
+    "strategy": "release",
+    "repo": "mono",
+    "runtime": "single-org",
+    "mitigations": ["own"]
+  },
+  "constraints": [
+    {
+      "id": "vendor-rbc",
+      "label": "Vendor DevOps tool pins record-based config to one long-lived branch",
+      "affects": { "merge": 1.2, "deploy": 1.1 },
+      "note": "RBC cannot use feature branches, so a slice of every release behaves like an environment branch regardless of the chosen strategy."
+    },
+    {
+      "id": "shared-uat",
+      "label": "UAT shared with a parallel CRM program",
+      "affects": { "env": 1.25, "coord": 1.15 },
+      "note": "Two programs with different QA/UAT cycle lengths are forced onto one cadence."
+    }
+  ],
+  "annotations": [
+    { "target": "uat", "text": "shared with CRM program" },
+    { "target": "qa", "text": "parallel QA proposed" }
+  ]
+}

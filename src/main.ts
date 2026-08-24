@@ -1,0 +1,355 @@
+import "./style.css";
+import {
+  computeScores, insights, aspect, computeImpact, execSummary,
+  RUNTIMES, DIM_META, PLAIN_DIM_META, STRATEGY_PLAIN,
+  type Config, type Mitigation, type ClientContext, type Strategy, type RepoModel, type Dim,
+  type ImpactInputs,
+} from "./engine";
+import { renderTopology, walkthroughSteps, type Audience } from "./topology";
+import { Traffic } from "./traffic";
+import { initContextLoader } from "./context";
+import { boardUrl, copyText, decodeBoard, writeHash, DEFAULTS } from "./share";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const MITS: Array<{ key: Mitigation; label: string; plain: string }> = [
+  { key: "mq", label: "Merge queue / CI gating", plain: "Automated safe-join queue" },
+  { key: "pkg", label: "Modular metadata (packages)", plain: "Split the system into owned modules" },
+  { key: "own", label: "Metadata ownership map", plain: "Clear map of who owns what" },
+  { key: "scratch", label: "Scratch org pools", plain: "Give each team its own workspace" },
+  { key: "flags", label: "Feature flags", plain: "Ship dark, switch on later" },
+];
+
+const cfg: Config = {
+  strategy: "trunk",
+  repo: "mono",
+  teams: 4,
+  runtime: "single-org",
+  mitigations: new Set(),
+};
+let ctx: ClientContext | null = null;
+let audience: Audience = "plain";
+
+const runtimeSel = $<HTMLSelectElement>("runtime");
+runtimeSel.innerHTML = RUNTIMES.map((r) => `<option value="${r.id}">${r.label}</option>`).join("");
+
+const mitHost = $("mitigations");
+const mitButtons: HTMLButtonElement[] = [];
+for (const m of MITS) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "mit-btn";
+  b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", () => {
+    const on = cfg.mitigations.has(m.key);
+    if (on) cfg.mitigations.delete(m.key);
+    else cfg.mitigations.add(m.key);
+    b.setAttribute("aria-pressed", String(!on));
+    render();
+  });
+  mitHost.appendChild(b);
+  mitButtons.push(b);
+}
+function paintMitLabels() {
+  mitButtons.forEach((b, i) => {
+    b.innerHTML = `<span class="pip" aria-hidden="true"></span>${audience === "plain" ? MITS[i].plain : MITS[i].label}`;
+  });
+}
+
+const traffic = new Traffic($("diagram"));
+
+const LEGEND = {
+  plain: [
+    ["sw-main", "the single source of truth"],
+    ["sw-long", "a long-lived copy"],
+    ["sw-feat", "team work / delivery path"],
+    ["sw-risk", "risky manual move"],
+  ],
+  expert: [
+    ["sw-main", "main line"],
+    ["sw-long", "long-lived branch"],
+    ["sw-feat", "short-lived / deploy"],
+    ["sw-risk", "risky flow"],
+  ],
+} as const;
+
+function readImpact(): ImpactInputs {
+  return {
+    teamSize: +($<HTMLInputElement>("teamSize").value || DEFAULTS.teamSize),
+    dayRate: +($<HTMLInputElement>("dayRate").value || DEFAULTS.dayRate),
+    workDays: +($<HTMLInputElement>("workDays").value || DEFAULTS.workDays),
+  };
+}
+
+function render() {
+  const scores = computeScores(cfg, ctx);
+  syncUrl();
+  const { signals, trafficPaths } = renderTopology($("diagram"), cfg, scores, ctx, audience);
+  traffic.setLanes(trafficPaths, cfg.teams);
+
+  $("total").textContent = String(scores.total);
+  const v = $("verdict");
+  v.textContent = scores.verdict.label;
+  v.dataset.tone = scores.verdict.tone;
+
+  $("strategyPlain").textContent = STRATEGY_PLAIN[cfg.strategy];
+
+  const im = computeImpact(cfg, scores, readImpact());
+  $("execSummary").textContent = execSummary(cfg, scores, im);
+  $("impLost").textContent = String(im.lostPct);
+  $("impDays").textContent = im.engDaysPerMonth.toLocaleString();
+  $("impCost").textContent = im.costPerMonth.toLocaleString();
+
+  $("legend").innerHTML = LEGEND[audience]
+    .map(([cls, label]) => `<span><i class="sw ${cls}"></i>${label}</span>`)
+    .join("");
+
+  const dimMeta = audience === "plain" ? PLAIN_DIM_META : DIM_META;
+  $("gauges").innerHTML = (Object.keys(dimMeta) as Dim[])
+    .map((d) => {
+      const val = scores[d];
+      const a = aspect(val);
+      return `<div class="gauge">
+        <div class="g-top"><span class="g-name">${dimMeta[d].label}</span><span class="g-val">${val}</span></div>
+        <div class="g-track"><div class="g-fill" style="width:${val}%;background:${a.color}"></div></div>
+        <p class="g-desc">${dimMeta[d].desc}</p>
+      </div>`;
+    })
+    .join("");
+
+  $("spotsHead").textContent =
+    audience === "plain" ? "The numbered lamps, explained" : "Signals at caution or danger";
+  $("spots").innerHTML = signals
+    .map((s) => {
+      const a = aspect(s.score);
+      const title = audience === "plain" ? s.plainTitle ?? s.title : s.title;
+      const fix = audience === "plain" ? s.plainFix ?? s.fix : s.fix;
+      return `<div class="spot">
+        <span class="spot-num" style="background:${a.color}">${s.n}</span>
+        <div>
+          <span class="spot-title">${title}</span>
+          <span class="spot-aspect" style="color:${a.color}">${a.label}</span>
+          <p class="spot-fix">${fix}</p>
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  $("insights").innerHTML = insights(cfg, scores, ctx)
+    .map((i) => `<li>${i}</li>`)
+    .join("");
+}
+
+$<HTMLSelectElement>("strategy").addEventListener("input", (e) => {
+  cfg.strategy = (e.target as HTMLSelectElement).value as Strategy;
+  exitWalkthrough();
+  render();
+});
+$<HTMLSelectElement>("repo").addEventListener("input", (e) => {
+  cfg.repo = (e.target as HTMLSelectElement).value as RepoModel;
+  render();
+});
+runtimeSel.addEventListener("input", () => {
+  cfg.runtime = runtimeSel.value;
+  render();
+});
+$<HTMLInputElement>("teams").addEventListener("input", (e) => {
+  cfg.teams = +(e.target as HTMLInputElement).value;
+  $("teamsOut").textContent = String(cfg.teams);
+  render();
+});
+for (const id of ["teamSize", "dayRate", "workDays"]) {
+  $<HTMLInputElement>(id).addEventListener("input", render);
+}
+
+const audPlain = $<HTMLButtonElement>("audPlain");
+const audExpert = $<HTMLButtonElement>("audExpert");
+function setAudience(a: Audience) {
+  audience = a;
+  audPlain.setAttribute("aria-pressed", String(a === "plain"));
+  audExpert.setAttribute("aria-pressed", String(a === "expert"));
+  paintMitLabels();
+  render();
+}
+audPlain.addEventListener("click", () => setAudience("plain"));
+audExpert.addEventListener("click", () => setAudience("expert"));
+
+let walkIdx = -1;
+const GROUPS = ["g-flows", "g-tracks", "g-deploys", "g-envs", "g-signals", "g-captions", "traffic"];
+function applyWalkHighlight() {
+  const svg = $("diagram").querySelector("svg");
+  if (!svg) return;
+  const steps = walkthroughSteps(cfg.strategy);
+  if (walkIdx < 0) {
+    for (const g of GROUPS) (svg.querySelector("#" + g) as SVGGElement | null)?.style.removeProperty("opacity");
+    return;
+  }
+  const focus = steps[walkIdx].focus;
+  for (const g of GROUPS) {
+    const el = svg.querySelector("#" + g) as SVGGElement | null;
+    if (el) el.style.opacity = g === focus || g === "g-captions" ? "1" : "0.12";
+  }
+}
+function showWalkStep() {
+  const steps = walkthroughSteps(cfg.strategy);
+  const s = steps[walkIdx];
+  $("walkPos").textContent = `${walkIdx + 1} / ${steps.length}`;
+  $("walkTitle").textContent = s.title;
+  $("walkText").textContent = s.text;
+  ($("walkPrev") as HTMLButtonElement).disabled = walkIdx === 0;
+  $<HTMLButtonElement>("walkNext").textContent = walkIdx === steps.length - 1 ? "Start over" : "Next";
+  applyWalkHighlight();
+}
+function exitWalkthrough() {
+  walkIdx = -1;
+  $("walkCard").hidden = true;
+  $("walkBtn").hidden = false;
+  applyWalkHighlight();
+}
+$("walkBtn").addEventListener("click", () => {
+  walkIdx = 0;
+  $("walkCard").hidden = false;
+  $("walkBtn").hidden = true;
+  showWalkStep();
+});
+$("walkNext").addEventListener("click", () => {
+  const n = walkthroughSteps(cfg.strategy).length;
+  walkIdx = (walkIdx + 1) % n;
+  showWalkStep();
+});
+$("walkPrev").addEventListener("click", () => {
+  if (walkIdx > 0) { walkIdx--; showWalkStep(); }
+});
+$("walkExit").addEventListener("click", exitWalkthrough);
+
+function applyContextDefaults(c: ClientContext) {
+  const d = c.defaults ?? {};
+  if (d.strategy) cfg.strategy = d.strategy;
+  if (d.repo) cfg.repo = d.repo;
+  if (d.runtime && RUNTIMES.some((r) => r.id === d.runtime)) cfg.runtime = d.runtime;
+  if (typeof d.teams === "number") cfg.teams = Math.min(12, Math.max(1, Math.round(d.teams)));
+  if (d.mitigations) cfg.mitigations = new Set(d.mitigations);
+  syncControls();
+}
+
+initContextLoader(
+  $("ctxZone"),
+  $<HTMLInputElement>("ctxInput"),
+  (loaded) => {
+    ctx = loaded;
+    applyContextDefaults(loaded);
+    $("ctxError").hidden = true;
+    $("ctxActive").hidden = false;
+    $("ctxName").textContent = loaded.name + (loaded.confidential ? " · confidential" : "");
+    $("ctxZone").hidden = true;
+    setShareAvailability();
+    render();
+  },
+  (msg) => {
+    const e = $("ctxError");
+    e.textContent = msg;
+    e.hidden = false;
+  },
+  () => {}
+);
+
+$("ctxClear").addEventListener("click", () => {
+  ctx = null;
+  $("ctxActive").hidden = true;
+  $("ctxZone").hidden = false;
+  setShareAvailability();
+  render();
+});
+
+/* --- shareable board links ---------------------------------------------- */
+
+const shareBtn = $<HTMLButtonElement>("shareBtn");
+const shareLabel = shareBtn.querySelector(".share-label") as HTMLElement;
+const SHARE_IDLE = "Copy a link to this board";
+let shareTimer = 0;
+
+/** A loaded context is the client's real setup — never put it in a link. */
+function shareBlocked() {
+  return ctx !== null;
+}
+
+function syncUrl() {
+  if (shareBlocked()) return;
+  writeHash({ cfg, audience, impact: readImpact() });
+}
+
+function setShareAvailability() {
+  const blocked = shareBlocked();
+  shareBtn.disabled = blocked;
+  $("shareNote").hidden = !blocked;
+  // Clear any in-flight "copied" flash so it can't sit frozen on a disabled button.
+  clearTimeout(shareTimer);
+  delete shareBtn.dataset.state;
+  shareLabel.textContent = SHARE_IDLE;
+  $("shareStatus").textContent = "";
+  if (blocked) {
+    // Drop any settings already in the address bar once a context takes over.
+    history.replaceState(null, "", location.pathname + location.search);
+  } else {
+    syncUrl();
+  }
+}
+
+shareBtn.addEventListener("click", async () => {
+  if (shareBlocked()) return;
+  const ok = await copyText(boardUrl({ cfg, audience, impact: readImpact() }));
+  clearTimeout(shareTimer);
+  const msg = ok ? "Copied — board settings only" : "Couldn't copy — select the address bar";
+  shareBtn.dataset.state = ok ? "copied" : "failed";
+  shareLabel.textContent = msg;
+  $("shareStatus").textContent = msg; // the label swap alone isn't announced
+  shareTimer = window.setTimeout(() => {
+    delete shareBtn.dataset.state;
+    shareLabel.textContent = SHARE_IDLE;
+    $("shareStatus").textContent = "";
+  }, 2200);
+});
+
+/** Push the whole config back onto the controls (used by links and contexts). */
+function syncControls() {
+  $<HTMLSelectElement>("strategy").value = cfg.strategy;
+  $<HTMLSelectElement>("repo").value = cfg.repo;
+  runtimeSel.value = cfg.runtime;
+  $<HTMLInputElement>("teams").value = String(cfg.teams);
+  $("teamsOut").textContent = String(cfg.teams);
+  mitButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(cfg.mitigations.has(MITS[i].key))));
+}
+
+function applyBoardLink() {
+  const patch = decodeBoard(location.hash);
+  if (!patch.hadAny) return;
+
+  if (patch.cfg) Object.assign(cfg, patch.cfg);
+  if (patch.impact) {
+    const im = patch.impact as Partial<ImpactInputs>;
+    if (im.teamSize !== undefined) $<HTMLInputElement>("teamSize").value = String(im.teamSize);
+    if (im.dayRate !== undefined) $<HTMLInputElement>("dayRate").value = String(im.dayRate);
+    if (im.workDays !== undefined) $<HTMLInputElement>("workDays").value = String(im.workDays);
+  }
+  if (patch.audience) audience = patch.audience;
+  syncControls();
+}
+
+const clock = $("clock");
+const tickClock = () => {
+  clock.textContent = new Date().toLocaleTimeString(undefined, { hour12: false });
+};
+tickClock();
+setInterval(tickClock, 1000);
+
+const countEl = $("dotcount");
+setInterval(() => {
+  countEl.textContent = String(document.querySelectorAll("#traffic circle").length);
+}, 800);
+
+applyBoardLink();
+setAudience(audience); // paints mitigation labels and runs the first render
+// Chrome applies the incoming fragment after this module runs, which clobbers
+// the boot-time rewrite — so normalise a hand-edited link once load settles.
+addEventListener("load", () => syncUrl(), { once: true });
+traffic.start();
