@@ -1,7 +1,7 @@
 import "./style.css";
 import {
   computeScores, insights, aspect, computeImpact, execSummary,
-  RUNTIMES, DIM_META, PLAIN_DIM_META, STRATEGY_PLAIN,
+  DIM_META, PLAIN_DIM_META, STRATEGY_PLAIN,
   type Config, type Mitigation, type ClientContext, type Strategy, type RepoModel, type Dim,
   type ImpactInputs,
 } from "./engine";
@@ -10,6 +10,7 @@ import { Traffic } from "./traffic";
 import { initContextLoader } from "./context";
 import { CONCEPTS, DIM_ANCHORS, SOURCES, SYNERGIES, MIT_ANCHORS, cite, conceptById, sourceOf, synergiesFor } from "./concepts";
 import { esc } from "./util";
+import { PLATFORMS, platformOr } from "./platforms";
 import { boardUrl, copyText, decodeBoard, writeHash, DEFAULTS } from "./share";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -33,7 +34,7 @@ let ctx: ClientContext | null = null;
 let audience: Audience = "plain";
 
 const runtimeSel = $<HTMLSelectElement>("runtime");
-runtimeSel.innerHTML = RUNTIMES.map((r) => `<option value="${r.id}">${r.label}</option>`).join("");
+runtimeSel.innerHTML = PLATFORMS.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("");
 
 const mitHost = $("mitigations");
 const mitButtons: HTMLButtonElement[] = [];
@@ -54,7 +55,10 @@ for (const m of MITS) {
 }
 function paintMitLabels() {
   mitButtons.forEach((b, i) => {
-    const label = audience === "plain" ? MITS[i].plain : MITS[i].label;
+    const packMit = platformOr(cfg.runtime).mitigations.find((pm) => pm.key === MITS[i].key);
+    const label = audience === "plain"
+      ? packMit?.plain ?? MITS[i].plain
+      : packMit?.label ?? MITS[i].label;
     // Attribution is plain text, not a chip — a nested button inside a button
     // would be invalid, and the mitigation toggle owns the click.
     const src = conceptById(MIT_ANCHORS[MITS[i].key]);
@@ -94,6 +98,9 @@ function readImpact(): ImpactInputs {
 function render() {
   const scores = computeScores(cfg, ctx);
   syncUrl();
+  // Mitigation naming is platform-specific, so it has to repaint whenever the
+  // pack changes, not just on an audience switch.
+  paintMitLabels();
   const { signals, trafficPaths } = renderTopology($("diagram"), cfg, scores, ctx, audience);
   traffic.setLanes(trafficPaths, cfg.teams);
 
@@ -252,7 +259,7 @@ function applyContextDefaults(c: ClientContext) {
   const d = c.defaults ?? {};
   if (d.strategy) cfg.strategy = d.strategy;
   if (d.repo) cfg.repo = d.repo;
-  if (d.runtime && RUNTIMES.some((r) => r.id === d.runtime)) cfg.runtime = d.runtime;
+  if (d.runtime && PLATFORMS.some((p) => p.id === d.runtime)) cfg.runtime = d.runtime;
   if (typeof d.teams === "number") cfg.teams = Math.min(12, Math.max(1, Math.round(d.teams)));
   if (d.mitigations) cfg.mitigations = new Set(d.mitigations);
   syncControls();

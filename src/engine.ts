@@ -1,18 +1,15 @@
+import { platformOr } from "./platforms";
+
 export type Strategy = "trunk" | "release" | "gitflow" | "envbr";
 export type RepoModel = "mono" | "multi" | "hybrid";
 export type Mitigation = "mq" | "pkg" | "own" | "scratch" | "flags";
 
-export interface RuntimeDef {
-  id: string;
-  label: string;
-  coupling: number;
-}
-
-export const RUNTIMES: RuntimeDef[] = [
-  { id: "single-org", label: "Single Salesforce org", coupling: 1.0 },
-  { id: "multi-org", label: "Multiple Salesforce orgs", coupling: 0.55 },
-  { id: "independent", label: "Independent runtimes", coupling: 0.2 },
-];
+/**
+ * Coupling now comes from the platform pack, which also describes the whole
+ * flow. The three original runtime ids are preserved as pack ids so board
+ * links already in circulation keep resolving — see src/platforms.ts.
+ */
+export const couplingOf = (platformId: string): number => platformOr(platformId).coupling;
 
 export interface Config {
   strategy: Strategy;
@@ -95,7 +92,7 @@ export function validateContext(raw: unknown): ClientContext {
 
 export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
   const T = cfg.teams;
-  const c = RUNTIMES.find((r) => r.id === cfg.runtime)?.coupling ?? 1;
+  const c = couplingOf(cfg.runtime);
   const bf = BRANCH_FACTORS[cfg.strategy];
   const rf = repoFactors(cfg.repo, c);
   const m = cfg.mitigations;
@@ -199,7 +196,7 @@ export interface Insight {
 export function insights(cfg: Config, s: Scores, ctx: ClientContext | null): Insight[] {
   const out: Insight[] = [];
   const m = cfg.mitigations;
-  const c = RUNTIMES.find((r) => r.id === cfg.runtime)?.coupling ?? 1;
+  const c = couplingOf(cfg.runtime);
   const add = (text: string, ...concepts: string[]) => out.push({ text, concepts });
 
   if (cfg.repo === "multi" && c === 1)

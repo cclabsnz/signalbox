@@ -573,3 +573,19 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 900px) {
   .synergies { grid-template-columns: 1fr; }
 }
+
+/* --- complete flow: workspace zone and gates ----------------------------- */
+
+.ws-box { fill: var(--panel-1); stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 4 3; }
+.ws-title { fill: var(--ink); font-size: 12px; font-weight: 600; font-family: "Archivo", sans-serif; }
+.ws-sub { fill: var(--ink-faint); font-size: 10px; font-family: "Space Mono", monospace; }
+
+.gate-line { stroke: var(--sig-amber); stroke-width: 1.4; stroke-dasharray: 3 4; opacity: 0.75; }
+.gate-label {
+  fill: var(--ink-dim);
+  font-size: 10px;
+  font-family: "Space Mono", monospace;
+  letter-spacing: 0.06em;
+}
+
+.env-prod { stroke: var(--track-main); }
