@@ -1,7 +1,7 @@
 import type { Config, Scores, Strategy, ClientContext, Dim } from "./engine";
 import { aspect } from "./engine";
 import { esc } from "./util";
-import { gatesOf, platformOr, stationsOf, workspaceOf } from "./platforms";
+import { gatesOf, platformOr, stationsOf, workspaceOf, type PlatformPack } from "./platforms";
 
 const W = 960;
 const H = 470;
@@ -49,7 +49,29 @@ function wrapText(text: string, maxChars: number, maxLines: number): string[] {
   return lines;
 }
 
-function stationGeom(n: number) {
+export interface FlowStop {
+  id: string;
+  x: number;
+  y?: number;
+  kind: "gate" | "station";
+  /** ms to process one change here */
+  service: number;
+  /** how many can be processed at once */
+  servers: number;
+  label: string;
+}
+
+export interface FlowLane {
+  y: number;
+  x1: number;
+  x2: number;
+  gates: FlowStop[];
+  stations: FlowStop[];
+}
+
+export interface StationGeom { x: number[]; w: number; c: number[] }
+
+function stationGeom(n: number): StationGeom {
   const w = (ST_RIGHT - ST_LEFT - ST_GAP * (n - 1)) / n;
   const x = Array.from({ length: n }, (_, i) => ST_LEFT + i * (w + ST_GAP));
   return { x, w, c: x.map((v) => v + w / 2) };
@@ -74,7 +96,11 @@ export interface Topology {
   branches: Branch[];
   diags: Diag[];
   signals: Signal[];
-  captions: Caption[];
+  /**
+   * Captions are pack-aware: the branching shape decides where the annotation
+   * points, the platform decides what it is called.
+   */
+  captions: (pack: PlatformPack, g: StationGeom) => Caption[];
   /**
    * Branch y-values that feed the station row, left to right. Station labels
    * come from the platform pack; this only says where each one is fed from.
@@ -82,6 +108,13 @@ export interface Topology {
    */
   deploySources: number[];
   trafficY: number[];
+}
+
+/** The busiest genuinely shared step — production is an endpoint, not a queue. */
+function sharedStation(pack: PlatformPack) {
+  const envs = stationsOf(pack).filter((st) => st.kind === "env");
+  const pool = envs.length ? envs : stationsOf(pack);
+  return pool.reduce((a, b) => (b.weight > a.weight ? b : a));
 }
 
 function stubDiags(xs: number[], y: number, targetY: number): Diag[] {
@@ -113,10 +146,14 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             plainFix: "Ship small and often — a small train that derails is a small problem." },
         ],
         deploySources: [200, 200, 200, 200],
-        captions: [
-          { x: 280, y: 262, lines: ["all teams' work joins", "this one shared line"], lx: 300, ly: 206 },
-          { x: 520, y: 322, lines: ["everything still funnels", "through one final check"], lx: 660, ly: 374 },
-        ],
+        captions: (pack, g) => {
+          const shared = sharedStation(pack);
+          const i = stationsOf(pack).indexOf(shared);
+          return [
+            { x: 280, y: 262, lines: ["all teams' work joins", "this one shared line"], lx: 300, ly: 206 },
+            { x: Math.min(560, g.c[i] - 110), y: 322, lines: ["everything still funnels", `through ${pack.phrases.bottleneck}`], lx: g.c[i], ly: EY - 6 },
+          ];
+        },
         trafficY: [200],
       };
     case "release":
@@ -150,8 +187,8 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             plainFix: "If the frozen copy isn't folded back after release, the next release starts from stale truth." },
         ],
         deploySources: [130, 230, 230, 230],
-        captions: [
-          { x: 510, y: 278, lines: ["fixes are hand-carried across", "the gap — risky in Salesforce"], lx: 455, ly: 236 },
+        captions: (pack) => [
+          { x: 510, y: 278, lines: ["fixes are hand-carried across", `the gap — ${pack.phrases.cherryPick}`], lx: 455, ly: 236 },
         ],
         trafficY: [130, 230],
       };
@@ -186,7 +223,7 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             plainFix: "No branching structure removes the shared final check — it only adds queues in front of it." },
         ],
         deploySources: [285, 220, 165, 110],
-        captions: [
+        captions: () => [
           { x: 510, y: 258, lines: ["finished work parks here,", "then merges in big batches"], lx: 435, ly: 226 },
         ],
         trafficY: [220, 110],
@@ -226,7 +263,7 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             plainFix: "Every change waits at every hop, so teams batch changes up — which makes each release riskier." },
         ],
         deploySources: [100, 170, 240, 310],
-        captions: [
+        captions: () => [
           { x: 745, y: 345, lines: ["each copy drifts apart;", "fixes travel backwards too"], lx: 655, ly: 210 },
         ],
         trafficY: [100, 170, 240, 310],
@@ -250,7 +287,7 @@ export function renderTopology(
   scores: Scores,
   ctx: ClientContext | null,
   audience: Audience
-): { signals: RenderedSignal[]; trafficPaths: Array<{ y: number; x1: number; x2: number; holdX: number; score: number }> } {
+): { signals: RenderedSignal[]; flow: FlowLane[] } {
   const t = topologyFor(cfg.strategy, cfg);
   const plain = audience === "plain";
 
@@ -354,7 +391,7 @@ export function renderTopology(
 
   const gCaptions: string[] = [];
   if (plain) {
-    for (const c of t.captions) {
+    for (const c of t.captions(pack, g)) {
       gCaptions.push(`<g class="caption">
         <line x1="${c.x}" y1="${c.y - 26}" x2="${c.lx}" y2="${c.ly}" class="cap-leader"/>
         <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" class="cap-text">${c.lines[0]}</text>
@@ -375,19 +412,49 @@ export function renderTopology(
     <g id="traffic"></g>
   </svg>`;
 
-  const trafficPaths = t.trafficY.map((y) => {
+  // Flow lanes: what a change actually passes through, in order. Service time
+  // scales with the contention score for that stage's dimension, so a loaded
+  // board serves changes more slowly and the queue behind each stop grows.
+  const serviceOf = (dim: Dim, weight: number) =>
+    170 * (0.45 + 1.5 * (scores[dim] / 100)) * (0.55 + weight);
+
+  const laneGates: FlowStop[] = gates.map((gt, i) => ({
+    id: gt.id,
+    x: 128 + i * 86,
+    kind: "gate",
+    service: serviceOf(gt.dim, gt.weight),
+    servers: gt.servers,
+    label: plain ? gt.plain : gt.label,
+  }));
+
+  const flow: FlowLane[] = t.trafficY.map((y) => {
     const branch = t.branches.find((b) => b.y === y)!;
-    const sigOnLine = signals.filter((s) => Math.abs(s.y - y) < 6).sort((a, b) => a.x - b.x)[0];
+    // Stations this lane actually feeds, so a change ends somewhere real.
+    const mine = stations
+      .map((st, i) => ({ st, i }))
+      .filter(({ i }) => Math.abs(srcFor(i) - y) < 6)
+      .map(({ st, i }) => ({
+        id: st.id,
+        x: g.c[i],
+        y: EY,
+        kind: "station" as const,
+        service: serviceOf(st.dim, st.weight),
+        servers: st.servers,
+        label: plain ? st.plain : st.label,
+      }));
     return {
       y,
-      x1: branch.x1 + 10,
+      // Enter at the workspace when there is one: a queue behind the first gate
+      // needs somewhere to stack, and backing up toward where work starts is
+      // exactly what it looks like in life.
+      x1: ws ? WS_X + WS_W + 8 : branch.x1 + 10,
       x2: branch.x2 - 10,
-      holdX: sigOnLine ? sigOnLine.x - 16 : branch.x2 - 40,
-      score: sigOnLine ? sigOnLine.score : scores.total,
+      gates: laneGates.filter((gt) => gt.x > branch.x1 && gt.x < branch.x2),
+      stations: mine.length ? mine : [],
     };
   });
 
-  return { signals, trafficPaths };
+  return { signals, flow };
 }
 
 export interface WalkStep { focus: string; title: string; text: string; }

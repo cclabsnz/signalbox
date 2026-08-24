@@ -589,3 +589,6 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .env-prod { stroke: var(--track-main); }
+
+/* Serving vs waiting: amber is being worked on, red is stuck in the queue. */
+.dot-serving { fill: var(--sig-amber); }

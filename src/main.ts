@@ -101,8 +101,8 @@ function render() {
   // Mitigation naming is platform-specific, so it has to repaint whenever the
   // pack changes, not just on an audience switch.
   paintMitLabels();
-  const { signals, trafficPaths } = renderTopology($("diagram"), cfg, scores, ctx, audience);
-  traffic.setLanes(trafficPaths, cfg.teams);
+  const { signals, flow } = renderTopology($("diagram"), cfg, scores, ctx, audience);
+  traffic.setLanes(flow, cfg.teams);
 
   $("total").textContent = String(scores.total);
   const v = $("verdict");
@@ -457,4 +457,7 @@ setAudience(audience); // paints mitigation labels and runs the first render
 // Chrome applies the incoming fragment after this module runs, which clobbers
 // the boot-time rewrite — so normalise a hand-edited link once load settles.
 addEventListener("load", () => syncUrl(), { once: true });
+// Dev-only handle so the simulation can be stepped deterministically; the
+// branch is stripped from the production bundle.
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__traffic = traffic;
 traffic.start();
