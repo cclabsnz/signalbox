@@ -25,6 +25,8 @@ export interface Scores {
   env: number;
   coord: number;
   total: number;
+  /** Uncompressed values; above 100 means the dimension is past the scale. */
+  raw: Record<Dim, number>;
   verdict: { label: string; tone: "green" | "amber" | "red" };
   bottleneck: keyof Pick<Scores, "merge" | "deploy" | "env" | "coord">;
 }
@@ -90,6 +92,28 @@ export function validateContext(raw: unknown): ClientContext {
   return c;
 }
 
+/** Where the aspect scale turns to danger; also where the soft ceiling begins. */
+const SOFT_KNEE = 70;
+
+/**
+ * Squash values toward 100 instead of clipping at it.
+ *
+ * Hard-clipping destroyed discrimination exactly where the argument matters
+ * most: at ten teams on a shared org, deploy computed to 127 and coordination
+ * to 103, and both rendered as 100 — so a materially worse board looked
+ * identical to a merely bad one, and the board went quiet above roughly eight
+ * teams.
+ *
+ * Below the danger threshold nothing changes at all, so every board that was
+ * not already pinned scores exactly as before. Above it, values approach 100
+ * asymptotically and stay ordered: 127 and 103 are distinguishable again.
+ */
+export function softCeiling(v: number): number {
+  if (v <= SOFT_KNEE) return v;
+  const span = 100 - SOFT_KNEE;
+  return SOFT_KNEE + span * (1 - Math.exp(-(v - SOFT_KNEE) / span));
+}
+
 export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
   const T = cfg.teams;
   const c = couplingOf(cfg.runtime);
@@ -115,12 +139,20 @@ export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
     }
   }
 
-  const clamp = (v: number) => Math.min(100, Math.round(v));
+  const shown = (v: number) => Math.min(100, Math.round(softCeiling(v)));
   const out = {
-    merge: clamp(vals.merge),
-    deploy: clamp(vals.deploy),
-    env: clamp(vals.env),
-    coord: clamp(vals.coord),
+    merge: shown(vals.merge),
+    deploy: shown(vals.deploy),
+    env: shown(vals.env),
+    coord: shown(vals.coord),
+  };
+  // Kept so the board can mark a dimension as past the end of its scale rather
+  // than quietly presenting a compressed number as if it were the real one.
+  const raw: Record<Dim, number> = {
+    merge: Math.round(vals.merge),
+    deploy: Math.round(vals.deploy),
+    env: Math.round(vals.env),
+    coord: Math.round(vals.coord),
   };
   const total = Math.round((out.merge + out.deploy + out.env + out.coord) / 4);
   const dims: Dim[] = ["merge", "deploy", "env", "coord"];
@@ -132,7 +164,7 @@ export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
   else if (total < 70) verdict = { label: "Fragile past this point", tone: "amber" };
   else verdict = { label: "Contention wall", tone: "red" };
 
-  return { ...out, total, verdict, bottleneck };
+  return { ...out, raw, total, verdict, bottleneck };
 }
 
 export function aspect(v: number): { color: string; label: string } {

@@ -640,3 +640,7 @@ input[type="range"]::-moz-range-thumb {
 .plan-gain strong { color: var(--ink); font-family: "Space Mono", monospace; font-variant-numeric: tabular-nums; }
 .plan-caveat { margin: 0.9rem 0 0 !important; max-width: 68ch; text-transform: none !important;
   letter-spacing: 0.02em !important; line-height: 1.5; }
+
+/* A dimension past the end of the scale — the shown value is compressed. */
+.g-over { color: var(--sig-red); font-size: 0.7em; vertical-align: super; margin-left: 1px; }
+.g-fill-over { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,0.28) 0 3px, transparent 3px 7px); }

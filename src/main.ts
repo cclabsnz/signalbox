@@ -132,9 +132,12 @@ function render() {
         .filter((c): c is NonNullable<typeof c> => !!c)
         .map((c) => `<button type="button" class="chip chip-sm" data-concept="${c.id}" title="${esc(cite(c))}">${esc(c.name)}</button>`)
         .join("");
+      // Past 100 the scale compresses, so say so rather than presenting the
+      // compressed number as if it were the real one.
+      const over = scores.raw[d] > 100;
       return `<div class="gauge">
-        <div class="g-top"><span class="g-name">${dimMeta[d].label}</span><span class="g-val">${val}</span></div>
-        <div class="g-track"><div class="g-fill" style="width:${val}%;background:${a.color}"></div></div>
+        <div class="g-top"><span class="g-name">${dimMeta[d].label}</span><span class="g-val">${val}${over ? '<span class="g-over" title="Past the end of the scale — computes to ' + scores.raw[d] + '">+</span>' : ""}</span></div>
+        <div class="g-track"><div class="g-fill${over ? " g-fill-over" : ""}" style="width:${val}%;background:${a.color}"></div></div>
         <p class="g-desc">${dimMeta[d].desc}</p>
         <span class="chips">${anchors}</span>
       </div>`;

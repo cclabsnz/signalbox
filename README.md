@@ -159,6 +159,19 @@ waits, and sandbox booking data before betting a program on the numbers.
 
 Claims in the registry are paraphrase, never quotation — there is a test asserting it.
 
+### The scale saturates by design, and says so
+
+Each dimension passes through a soft ceiling rather than being clipped at 100.
+Below the danger threshold (70) nothing is altered at all; above it values
+approach 100 asymptotically and stay ordered. Hard-clipping used to destroy the
+ranking exactly where the argument matters most — at ten teams on a shared org,
+deploy computed to 127 and coordination to 103 and both displayed as 100, so a
+materially worse board looked identical to a merely bad one.
+
+Where a dimension is past the end of the scale the gauge carries a `+` and the
+uncompressed figure. `Scores.raw` keeps the uncompressed values so the board can
+be honest about it rather than presenting a compressed number as the real one.
+
 ## Roadmap candidates
 
 - Custom topology in context files (define your own branches/environments)
