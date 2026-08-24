@@ -644,3 +644,26 @@ input[type="range"]::-moz-range-thumb {
 /* A dimension past the end of the scale — the shown value is compressed. */
 .g-over { color: var(--sig-red); font-size: 0.7em; vertical-align: super; margin-left: 1px; }
 .g-fill-over { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,0.28) 0 3px, transparent 3px 7px); }
+
+.g-wait { margin: 0.4rem 0 0.2rem !important; text-transform: none !important; letter-spacing: 0.02em !important; }
+
+.over-capacity {
+  border: 1px solid var(--sig-red);
+  border-left-width: 3px;
+  border-radius: 0 6px 6px 0;
+  background: var(--panel-1);
+  padding: 1rem 1.2rem;
+  margin-bottom: 2rem;
+}
+.over-capacity .mono-label { color: var(--sig-red); }
+.oc-lede { color: var(--ink-dim); font-size: 14px; margin: 0 0 0.7rem; max-width: 68ch; }
+.oc-list { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.oc-chip {
+  font-family: "Space Mono", monospace;
+  font-size: 11px;
+  border: 1px solid var(--sig-red);
+  color: var(--ink);
+  border-radius: 100px;
+  padding: 0.2rem 0.7rem;
+}
+.g-wait-strained { color: var(--sig-red) !important; }

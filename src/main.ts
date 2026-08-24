@@ -11,6 +11,7 @@ import { initContextLoader } from "./context";
 import { CONCEPTS, DIM_ANCHORS, SOURCES, SYNERGIES, MIT_ANCHORS, cite, conceptById, sourceOf, synergiesFor } from "./concepts";
 import { esc } from "./util";
 import { PLATFORMS, platformOr } from "./platforms";
+import { humanHours } from "./model";
 import { boardUrl, copyText, decodeBoard, writeHash, DEFAULTS } from "./share";
 import { effortPhrase, remediationPath } from "./remediate";
 
@@ -138,6 +139,11 @@ function render() {
       return `<div class="gauge">
         <div class="g-top"><span class="g-name">${dimMeta[d].label}</span><span class="g-val">${val}${over ? '<span class="g-over" title="Past the end of the scale — computes to ' + scores.raw[d] + '">+</span>' : ""}</span></div>
         <div class="g-track"><div class="g-fill${over ? " g-fill-over" : ""}" style="width:${val}%;background:${a.color}"></div></div>
+        <p class="g-wait mono-label ${scores.strained[d] ? "g-wait-strained" : "dim"}">${
+          scores.strained[d]
+            ? "over capacity &middot; backlog keeps growing"
+            : `predicted wait &middot; ${esc(humanHours(scores.waits[d]))}`
+        }</p>
         <p class="g-desc">${dimMeta[d].desc}</p>
         <span class="chips">${anchors}</span>
       </div>`;
@@ -161,6 +167,19 @@ function render() {
       </div>`;
     })
     .join("");
+
+  // Over-capacity stages are the actionable finding — a queue that never
+  // settles is a different statement from a high score.
+  const packNow = platformOr(cfg.runtime);
+  const overNames = scores.overloaded
+    .map((id) => packNow.stages.find((st) => st.id === id))
+    .filter((st): st is NonNullable<typeof st> => !!st)
+    .map((st) => (audience === "plain" ? st.plain : st.label));
+  const overEl = $("overCapacity");
+  overEl.hidden = overNames.length === 0;
+  // Always rewrite: leaving the previous board's chips in a hidden container
+  // means they reappear the moment something else overloads.
+  $("overList").innerHTML = overNames.map((n) => `<span class="oc-chip">${esc(n)}</span>`).join("");
 
   renderPlan(im);
 

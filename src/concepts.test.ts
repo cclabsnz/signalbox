@@ -99,6 +99,9 @@ describe("insight citations", () => {
   const scores = (over: Partial<Scores> = {}): Scores => ({
     merge: 40, deploy: 40, env: 40, coord: 40, total: 40,
     raw: { merge: 40, deploy: 40, env: 40, coord: 40 },
+    waits: { merge: 8, deploy: 8, env: 8, coord: 2 },
+    overloaded: [],
+    strained: { merge: false, deploy: false, env: false, coord: false },
     verdict: { label: "x", tone: "amber" }, bottleneck: "merge", ...over,
   });
 

@@ -53,6 +53,12 @@ export const SOURCES: Source[] = [
     year: 1968,
   },
   {
+    id: "brooks",
+    title: "The Mythical Man-Month",
+    authors: "Frederick P. Brooks Jr.",
+    year: 1975,
+  },
+  {
     id: "mse",
     title: "Modern Software Engineering",
     authors: "David Farley",
@@ -229,6 +235,19 @@ export const CONCEPTS: Concept[] = [
     dims: ["merge", "deploy", "coord"],
   },
   {
+    id: "communication-paths",
+    name: "Links grow faster than hands",
+    source: "brooks",
+    claim:
+      "The number of pairs who must stay aligned rises as n(n-1)/2, so each person added brings more links to maintain than capacity to use. Coordination cost is superlinear in headcount for arithmetic reasons, before any question of process.",
+    plainClaim:
+      "Every person you add has to stay in step with everyone already there, so the number of conversations grows much faster than the number of people.",
+    removes:
+      "The expectation that a team which is behind can be helped by adding people to it. It is also the reason this board computes coordination from pairs rather than from headcount.",
+    dims: ["coord"],
+    mitigations: ["own"],
+  },
+  {
     id: "coupling-cohesion",
     name: "Manage coupling deliberately",
     source: "mse",
@@ -294,6 +313,15 @@ export const SYNERGIES: Synergy[] = [
       "Cutting batch size while a shared step sits near capacity gives disappointing results — the wait is dominated by utilisation, not item size.",
   },
   {
+    a: "communication-paths",
+    b: "fracture-planes",
+    title: "Why the boundary is the only real answer to coordination cost",
+    claim:
+      "If links scale as n(n-1)/2, the only way to bend the curve is to stop pairs needing to be linked at all — which is what splitting along a genuine seam does.",
+    alone:
+      "Knowing coordination grows superlinearly, with no change to team boundaries, produces better-run meetings about the same number of dependencies.",
+  },
+  {
     a: "cognitive-load",
     b: "x-as-a-service",
     title: "Why a platform reduces coordination rather than adding a team",
@@ -357,7 +385,7 @@ export const DIM_ANCHORS: Record<Dim, string[]> = {
   merge: ["short-lived-branches", "batch-size"],
   deploy: ["loose-coupling", "conways-law"],
   env: ["deployment-pipeline", "queueing-utilisation"],
-  coord: ["cognitive-load", "queueing-utilisation"],
+  coord: ["communication-paths", "cognitive-load"],
 };
 
 /** The single concept named under each mitigation. Explicit, because array

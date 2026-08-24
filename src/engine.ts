@@ -1,4 +1,9 @@
-import { platformOr } from "./platforms";
+import { gatesOf, platformOr, stationsOf, workspaceOf } from "./platforms";
+import { communicationPaths } from "./queue";
+import {
+  DEFAULT_PARAMS, SCORE_REFERENCE, conflictProbability, deployStreams,
+  conflictCost, integrationPoints, stageWait, waitToScore, type ModelParams,
+} from "./model";
 
 export type Strategy = "trunk" | "release" | "gitflow" | "envbr";
 export type RepoModel = "mono" | "multi" | "hybrid";
@@ -27,6 +32,16 @@ export interface Scores {
   total: number;
   /** Uncompressed values; above 100 means the dimension is past the scale. */
   raw: Record<Dim, number>;
+  /** Predicted waits in hours, from which the scores are derived. */
+  waits: Waits;
+  /** Stage ids whose arrival rate exceeds capacity — the queue never settles. */
+  overloaded: string[];
+  /**
+   * Dimensions fed by at least one over-capacity stage. Their `waits` figure is
+   * a backlog-clearing time, not a wait that anything converges on, so the
+   * board must not present it as one.
+   */
+  strained: Record<Dim, boolean>;
   verdict: { label: string; tone: "green" | "amber" | "red" };
   bottleneck: keyof Pick<Scores, "merge" | "deploy" | "env" | "coord">;
 }
@@ -39,26 +54,6 @@ export const DIM_META: Record<Dim, { label: string; desc: string }> = {
   env: { label: "Environment", desc: "Sandbox and test env queuing" },
   coord: { label: "Coordination", desc: "Release trains, cross-team sync" },
 };
-
-const BRANCH_FACTORS: Record<Strategy, Record<Dim, number>> = {
-  trunk: { merge: 1.0, deploy: 1.0, env: 0.9, coord: 1.0 },
-  release: { merge: 1.6, deploy: 1.45, env: 1.2, coord: 1.5 },
-  gitflow: { merge: 2.2, deploy: 1.7, env: 1.5, coord: 2.0 },
-  envbr: { merge: 2.8, deploy: 2.1, env: 2.0, coord: 2.3 },
-};
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-function repoFactors(repo: RepoModel, c: number): Record<Dim, number> {
-  switch (repo) {
-    case "mono":
-      return { merge: 1.25, deploy: 0.95, env: 1.0, coord: 0.9 };
-    case "multi":
-      return { merge: 0.7, deploy: lerp(0.7, 1.5, c), env: 1.1, coord: 1.0 + 0.35 * c };
-    case "hybrid":
-      return { merge: 0.95, deploy: 0.8, env: 1.0, coord: 1.0 };
-  }
-}
 
 export interface ClientContext {
   version: 1;
@@ -114,25 +109,119 @@ export function softCeiling(v: number): number {
   return SOFT_KNEE + span * (1 - Math.exp(-(v - SOFT_KNEE) / span));
 }
 
-export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
-  const T = cfg.teams;
+/** Predicted waits behind the score, in hours — the externally meaningful part. */
+export interface Waits {
+  merge: number;
+  deploy: number;
+  env: number;
+  coord: number;
+}
+
+export function computeScores(
+  cfg: Config,
+  ctx: ClientContext | null,
+  p: ModelParams = DEFAULT_PARAMS
+): Scores {
+  const T = Math.max(1, cfg.teams);
   const c = couplingOf(cfg.runtime);
-  const bf = BRANCH_FACTORS[cfg.strategy];
-  const rf = repoFactors(cfg.repo, c);
+  const pack = platformOr(cfg.runtime);
   const m = cfg.mitigations;
 
-  let merge = (6.5 * Math.pow(T, 1.35) * bf.merge * rf.merge) / 3.2;
-  let deploy = (8 * Math.pow(T, 1.3) * bf.deploy * rf.deploy * (0.3 + 0.7 * c)) / 3.2;
-  let env = (8 * Math.pow(T, 1.15) * bf.env * rf.env) / 2.6;
-  let coord = (6 * Math.pow(T, 1.25) * bf.coord * rf.coord) / 2.8;
+  // Arrivals, per hour, so every wait comes out in hours.
+  const perWeek = T * p.changesPerTeamWeek;
+  const lambda = perWeek / p.hoursPerWeek;
 
-  if (m.has("mq")) { merge *= 0.55; coord *= 0.9; }
-  if (m.has("pkg")) { merge *= 0.85; deploy *= 0.55; coord *= 0.85; }
-  if (m.has("own")) { merge *= 0.75; deploy *= 0.8; }
-  if (m.has("scratch")) { env *= 0.5; }
-  if (m.has("flags")) { deploy *= 0.75; merge *= 0.9; coord *= 0.9; }
+  /* --- merge: changes queueing to integrate ------------------------------ */
+  // Mitigations act on the physics, not on the answer. Short-lived branches
+  // are what a merge queue enforces, so it cuts effective branch age; feature
+  // flags remove "it isn't finished" as a reason to hold work back.
+  let lifetime = p.branchLifetimeDays[cfg.strategy];
+  if (m.has("mq")) lifetime = Math.min(lifetime, 1);
+  if (m.has("flags")) lifetime *= 0.6;
 
-  const vals: Record<Dim, number> = { merge, deploy, env, coord };
+  // An ownership map means two teams touching the same area is rarer; splitting
+  // into owned modules narrows it further.
+  let effectiveTeams = T;
+  if (m.has("own")) effectiveTeams = 1 + (T - 1) * 0.7;
+  if (m.has("pkg")) effectiveTeams = 1 + (effectiveTeams - 1) * 0.6;
+
+    // Integration is rework, not a server queue: developers resolve their own
+  // conflicts in parallel. What a change waits on is the reasoning the conflict
+  // forces, which is why this is expected rework per change rather than a
+  // queue. Splitting repositories genuinely narrows what any one change can
+  // collide with.
+  const points = integrationPoints(cfg.repo, T);
+  // How many other teams a change can realistically collide with.
+  const collisionScope = Math.max(1, effectiveTeams / points);
+  const pConflict = conflictProbability(lifetime, collisionScope + 1, p);
+  const mergeWait = p.cleanMergeHours + pConflict * conflictCost(lifetime, p);
+
+  /* --- deploy: changes queueing to reach a shared runtime ----------------- */
+  // Packages raise the share of the system a team can deploy alone, which is
+  // the only lever that changes this number structurally.
+  const effectiveCoupling = m.has("pkg") ? c * 0.55 : c;
+  const streams = deployStreams(effectiveCoupling, T);
+  // Gates run per change; environments and production are visited once per
+  // batch. Conflating the two was what saturated every board at four teams.
+  const batch = Math.max(1, p.batchSize[cfg.strategy] * (m.has("flags") ? 0.6 : 1));
+  const deployLambda = lambda / batch;
+
+  const overloaded: string[] = [];
+  const strained: Record<Dim, boolean> = { merge: false, deploy: false, env: false, coord: false };
+  const runStage = (
+    st: { id: string; weight: number; servers: number; dim: Dim },
+    arrivals: number,
+    extraServers = 1
+  ) => {
+    const r = stageWait(arrivals, st.weight * p.serviceHoursScale, st.servers * extraServers, p);
+    if (r.overCapacity) {
+      overloaded.push(st.id);
+      strained[st.dim] = true;
+    }
+    return r.wait;
+  };
+
+  const deployWait =
+    gatesOf(pack).reduce((t, st) => t + runStage(st, lambda / streams), 0) +
+    pack.stages
+      .filter((st) => st.kind === "prod")
+      .reduce((t, st) => t + runStage(st, deployLambda / streams), 0);
+
+  /* --- env: teams queueing for somewhere to test ------------------------- */
+  const envStages = [
+    ...(workspaceOf(pack) ? [workspaceOf(pack)!] : []),
+    ...stationsOf(pack).filter((st) => st.kind === "env"),
+  ];
+  // Teams request an environment, they don't send changes through one.
+  const envLambda = (T * p.envRequestsPerTeamWeek) / p.hoursPerWeek;
+  // A team holds an environment for days, not minutes — that hold time is what
+  // makes a shared sandbox serialise.
+  const envWait = envStages.reduce((total, st) => {
+    const r = stageWait(envLambda, st.weight * p.envHoldHours, st.servers * (m.has("scratch") ? 4 : 1), p);
+    if (r.overCapacity) {
+      overloaded.push(st.id);
+      strained[st.dim] = true;
+    }
+    return total + r.wait;
+  }, 0);
+
+  /* --- coord: links that have to be kept alive --------------------------- */
+  // Brooks: paths grow as n(n-1)/2. Only the shared fraction of the system
+  // forces teams to keep a link open, so coupling scales it, and a published
+  // team boundary removes some of the need to talk at all.
+  const links = communicationPaths(T) * effectiveCoupling;
+  const linkFactor = (m.has("own") ? 0.75 : 1) * (m.has("pkg") ? 0.7 : 1) * (m.has("mq") ? 0.9 : 1);
+  const coordHours = (links * p.hoursPerLinkWeek * linkFactor) / T;
+
+  const waits: Waits = { merge: mergeWait, deploy: deployWait, env: envWait, coord: coordHours };
+
+  const vals: Record<Dim, number> = {
+    merge: waitToScore(waits.merge, SCORE_REFERENCE.merge),
+    deploy: waitToScore(waits.deploy, SCORE_REFERENCE.deploy),
+    env: waitToScore(waits.env, SCORE_REFERENCE.env),
+    coord: waitToScore(waits.coord, SCORE_REFERENCE.coord),
+  };
+
   for (const k of ctx?.constraints ?? []) {
     for (const [dim, mult] of Object.entries(k.affects) as [Dim, number][]) {
       vals[dim] *= mult;
@@ -146,25 +235,24 @@ export function computeScores(cfg: Config, ctx: ClientContext | null): Scores {
     env: shown(vals.env),
     coord: shown(vals.coord),
   };
-  // Kept so the board can mark a dimension as past the end of its scale rather
-  // than quietly presenting a compressed number as if it were the real one.
   const raw: Record<Dim, number> = {
     merge: Math.round(vals.merge),
     deploy: Math.round(vals.deploy),
     env: Math.round(vals.env),
     coord: Math.round(vals.coord),
   };
+
   const total = Math.round((out.merge + out.deploy + out.env + out.coord) / 4);
   const dims: Dim[] = ["merge", "deploy", "env", "coord"];
   const bottleneck = dims.reduce((a, b) => (out[b] > out[a] ? b : a));
 
   let verdict: Scores["verdict"];
-  if (total < 32) verdict = { label: "Line clear — scales", tone: "green" };
+  if (total < 32) verdict = { label: "Line clear \u2014 scales", tone: "green" };
   else if (total < 52) verdict = { label: "Scales with discipline", tone: "amber" };
   else if (total < 70) verdict = { label: "Fragile past this point", tone: "amber" };
   else verdict = { label: "Contention wall", tone: "red" };
 
-  return { ...out, raw, total, verdict, bottleneck };
+  return { ...out, raw, waits, overloaded, strained, total, verdict, bottleneck };
 }
 
 export function aspect(v: number): { color: string; label: string } {
