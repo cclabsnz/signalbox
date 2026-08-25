@@ -145,32 +145,77 @@ second model.
 
 ## Honest limits
 
-The sources justify the **direction** of every claim, never the **magnitude**. That
-coordination cost rises faster than headcount, that queues grow nonlinearly as a
-shared step approaches capacity, that independent deployability is the structural
-lever rather than a branching pattern — those are the literature talking. The
-exponents and multipliers that encode them are judgment shaped like the research,
-not calibrated measurements.
+### Where the numbers come from
 
-Citing Team Topologies for a direction is legitimate. Citing it for a coefficient
-would not be, and the concept layer must not be read as laundering the arithmetic
-into something measured. Calibrate against real merge-conflict rates, deploy queue
-waits, and sandbox booking data before betting a program on the numbers.
+Contention is computed from queueing maths, not from fitted curves. Each shared
+step has an arrival rate, a service time and a number of servers; the wait comes
+from Sakasegawa's approximation for M/M/c, which reduces to the exact M/M/1
+result at a single server. The "grows slowly then suddenly" shape the board
+argues for is that formula's rho/(1-rho) term, not a chosen exponent — at 50%
+utilisation a change waits about one service time, at 90% nine, at 95% nineteen.
 
-Claims in the registry are paraphrase, never quotation — there is a test asserting it.
+Coordination is the one dimension that isn't a queue. It comes from Brooks:
+pairwise links across n teams grow as n(n-1)/2, scaled by how much of the system
+is actually shared.
+
+This replaced roughly sixty opaque constants — four base coefficients, four
+exponents, four divisors, sixteen branch factors, twelve repo factors and eleven
+mitigation multipliers. What remains lives in `src/model.ts` and is deliberately
+expressed in units a person can check: how many changes a team merges a week,
+how long a branch lives, how long a validation deploy takes, how many run at
+once. **These are still judgment.** The difference is that "our branches live
+three weeks, not one" is a conversation a client can have, and "our exponent is
+1.42" is not. A context file can override any of them per engagement.
+
+Two anchors come from published work rather than assertion: the baseline merge
+conflict rate (~1 in 5, measured across 143 open-source projects) and the finding
+that branch duration, changed files and committer count are the strongest
+predictors of conflict (182,273 merge scenarios across 80 projects). Neither was
+measured on a ten-team Salesforce org, so treat them as order-of-magnitude
+anchors rather than calibration.
+
+### Over capacity is a state, not a score
+
+When more work arrives at a step than it can clear, the queue never settles and
+the textbook wait is undefined. The board says so explicitly rather than
+reporting a saturated number: those dimensions read "over capacity — backlog
+keeps growing", and the stages responsible are named. Ranking still works, via
+how much backlog a week of load builds.
 
 ### The scale saturates by design, and says so
 
 Each dimension passes through a soft ceiling rather than being clipped at 100.
-Below the danger threshold (70) nothing is altered at all; above it values
-approach 100 asymptotically and stay ordered. Hard-clipping used to destroy the
-ranking exactly where the argument matters most — at ten teams on a shared org,
-deploy computed to 127 and coordination to 103 and both displayed as 100, so a
-materially worse board looked identical to a merely bad one.
+Below the danger threshold (70) nothing is altered; above it values approach 100
+asymptotically and stay ordered. Hard-clipping used to destroy the ranking
+exactly where the argument matters most. Where a dimension is past the end of the
+scale the gauge carries a `+` and the uncompressed figure.
 
-Where a dimension is past the end of the scale the gauge carries a `+` and the
-uncompressed figure. `Scores.raw` keeps the uncompressed values so the board can
-be honest about it rather than presenting a compressed number as the real one.
+### Cost is derived, and split by kind
+
+The money figure used to be `total/100 * 0.35` — a flat guess that scaled the
+whole number linearly. It is now computed from the predicted waits, as three
+things that are each what they claim to be:
+
+- **conflict rework** — hours engineers genuinely spend resolving conflicts
+- **coordination** — hours genuinely spent keeping cross-team links alive
+- **blocked waiting** — time a team cannot use because it has no environment,
+  net of what it redirects elsewhere
+
+The deploy queue is deliberately **absent** from the money figure. A change
+queueing for production does not consume the team's hours — they move on to the
+next thing. It costs **lead time**, which is reported separately, because it is
+a time-to-market cost rather than a payroll one. This distinction is what the
+flat model could not express: moving off a single shared org barely changes
+engineer-days and improves lead time by an order of magnitude.
+
+One guess remains, and it is at least nameable: how much of blocked time a team
+successfully redirects (`blockedRecovery`, currently 0.7). Effort durations in
+the plan are judgment too, as stated there.
+
+The absolute numbers have no external meaning. The ordering, the relative sizes
+and the shape are the defensible parts; calibrate against real merge-conflict
+rates, deploy queue waits and environment booking data before betting a
+programme on any of it.
 
 ## Roadmap candidates
 
