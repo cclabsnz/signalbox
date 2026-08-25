@@ -146,7 +146,7 @@ a { color: var(--amber); text-underline-offset: 2px; }
       <h1>Branching doesn't remove contention. It decides <em>where it queues.</em></h1>
       <p class="lede">
         Signal Box models where delivery work waits. This page is the argument underneath it:
-        the 6 bodies of work it leans on, what each one takes off the table, and
+        the 7 bodies of work it leans on, what each one takes off the table, and
         where they compound into something none of them claims alone.
       </p>
       <div class="rule">
@@ -273,6 +273,19 @@ a { color: var(--amber); text-underline-offset: 2px; }
   </section>
 <section class="src">
     <header class="src-head">
+      <h3>The Mythical Man-Month</h3>
+      <p class="meta">Frederick P. Brooks Jr. &#183; 1975</p>
+    </header>
+    <div class="ideas">
+      <article class="idea">
+        <h4>Links grow faster than hands</h4>
+        <p>The number of pairs who must stay aligned rises as n(n-1)/2, so each person added brings more links to maintain than capacity to use. Coordination cost is superlinear in headcount for arithmetic reasons, before any question of process.</p>
+        <p class="removes"><span class="aspect clear" aria-hidden="true"></span><span><span class="lbl">Takes off the table</span>The expectation that a team which is behind can be helped by adding people to it. It is also the reason this board computes coordination from pairs rather than from headcount.</span></p>
+      </article>
+    </div>
+  </section>
+<section class="src">
+    <header class="src-head">
       <h3>Modern Software Engineering</h3>
       <p class="meta">David Farley &#183; 2021</p>
     </header>
@@ -323,6 +336,12 @@ a { color: var(--amber); text-underline-offset: 2px; }
     <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Cutting batch size while a shared step sits near capacity gives disappointing results &#8212; the wait is dominated by utilisation, not item size.</span></p>
   </article>
 <article class="syn">
+    <p class="syn-pair"><span>Links grow faster than hands</span><span><span class="join" aria-hidden="true">+</span>Split along natural seams</span></p>
+    <h3>Why the boundary is the only real answer to coordination cost</h3>
+    <p>If links scale as n(n-1)/2, the only way to bend the curve is to stop pairs needing to be linked at all &#8212; which is what splitting along a genuine seam does.</p>
+    <p class="alone"><span class="aspect danger" aria-hidden="true"></span><span><span class="lbl">Adopt one without the other</span>Knowing coordination grows superlinearly, with no change to team boundaries, produces better-run meetings about the same number of dependencies.</span></p>
+  </article>
+<article class="syn">
     <p class="syn-pair"><span>Limit cognitive load per team</span><span><span class="join" aria-hidden="true">+</span>Prefer service over collaboration</span></p>
     <h3>Why a platform reduces coordination rather than adding a team</h3>
     <p>Cognitive load explains why coordination cost climbs; consuming a capability as a service is the interaction mode that lowers it, by removing the need to hold that part of the system in mind at all.</p>
@@ -370,7 +389,7 @@ a { color: var(--amber); text-underline-offset: 2px; }
 <tr>
     <td class="k">Coordination</td>
     <td class="d">Release trains, cross-team sync</td>
-    <td><span class="tag">Limit cognitive load per team</span> <span class="tag">Queues grow nonlinearly with utilisation</span></td>
+    <td><span class="tag">Links grow faster than hands</span> <span class="tag">Limit cognitive load per team</span></td>
   </tr></tbody>
         </table>
       </div>
@@ -457,8 +476,8 @@ a { color: var(--amber); text-underline-offset: 2px; }
       Second, separating the levers that relocate contention from the one that removes it: nothing
       in this canon suggests a branching strategy can substitute for independent deployability.</p>
       <footer>
-        <p>Generated from the Signal Box concept registry. 13 concepts,
-        6 sources, 7 pairings.</p>
+        <p>Generated from the Signal Box concept registry. 14 concepts,
+        7 sources, 8 pairings.</p>
       </footer>
     </div>
   </div>
