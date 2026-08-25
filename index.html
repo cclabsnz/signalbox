@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Signal Box — release strategy contention simulator</title>
     <meta name="description" content="See where merge, deploy, environment, and coordination contention lands for each branching strategy — in plain English or engineer mode. Modelled for Salesforce single-org development, extensible to any stack." />
+    <!--
+      Analytics inherited from the host site. Consent Mode v2 defaults every
+      signal to denied here, before gtag loads; /consent.js (the site's own
+      banner) updates it if the visitor accepts. Client context files are never
+      measured — see src/analytics.ts.
+    -->
+    <script>
+      window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)};
+      gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted'});
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-59N9WHX12X"></script>
+    <script>
+      gtag('js', new Date());
+      gtag('config', 'G-59N9WHX12X', { page_path: window.location.pathname });
+    </script>
+    <script defer src="/consent.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
@@ -73,7 +89,7 @@
           <p class="mono-label">04 / Client context</p>
           <div id="ctxZone" class="ctx-zone" tabindex="0" role="button" aria-label="Load a client context JSON file">
             <p>Drop a context <code>.json</code><br />or click to browse</p>
-            <p class="ctx-note">Stays in your browser. Nothing is uploaded — there's no server to upload to.</p>
+            <p class="ctx-note">Read in your browser and never transmitted. The page itself is measured; your context file is not, and nothing is counted at all while one is loaded.</p>
           </div>
           <input type="file" id="ctxInput" accept=".json,application/json" hidden />
           <div id="ctxActive" class="ctx-active" hidden>

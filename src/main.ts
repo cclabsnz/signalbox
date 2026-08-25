@@ -12,6 +12,7 @@ import { CONCEPTS, DIM_ANCHORS, SOURCES, SYNERGIES, MIT_ANCHORS, cite, conceptBy
 import { esc } from "./util";
 import { PLATFORMS, platformOr } from "./platforms";
 import { humanHours } from "./model";
+import { setContextLoaded, track, trackOnce } from "./analytics";
 import { boardUrl, copyText, decodeBoard, writeHash, DEFAULTS } from "./share";
 import { effortPhrase, remediationPath } from "./remediate";
 
@@ -270,14 +271,17 @@ $<HTMLSelectElement>("strategy").addEventListener("input", (e) => {
   cfg.strategy = (e.target as HTMLSelectElement).value as Strategy;
   exitWalkthrough();
   render();
+  trackOnce("strategy_changed", { strategy: cfg.strategy });
 });
 $<HTMLSelectElement>("repo").addEventListener("input", (e) => {
   cfg.repo = (e.target as HTMLSelectElement).value as RepoModel;
   render();
+  trackOnce("repo_changed", { repo: cfg.repo });
 });
 runtimeSel.addEventListener("input", () => {
   cfg.runtime = runtimeSel.value;
   render();
+  trackOnce("platform_changed", { platform: cfg.runtime });
 });
 $<HTMLInputElement>("teams").addEventListener("input", (e) => {
   cfg.teams = +(e.target as HTMLInputElement).value;
@@ -333,6 +337,7 @@ function exitWalkthrough() {
   applyWalkHighlight();
 }
 $("walkBtn").addEventListener("click", () => {
+  track("walkthrough_started", { strategy: cfg.strategy });
   walkIdx = 0;
   $("walkCard").hidden = false;
   $("walkBtn").hidden = true;
@@ -368,6 +373,8 @@ initContextLoader(
     $("ctxActive").hidden = false;
     $("ctxName").textContent = loaded.name + (loaded.confidential ? " · confidential" : "");
     $("ctxZone").hidden = true;
+    // Nothing about a real client's board is ours to measure.
+    setContextLoaded(true);
     setShareAvailability();
     render();
   },
@@ -381,6 +388,7 @@ initContextLoader(
 
 $("ctxClear").addEventListener("click", () => {
   ctx = null;
+  setContextLoaded(false);
   $("ctxActive").hidden = true;
   $("ctxZone").hidden = false;
   setShareAvailability();
@@ -501,6 +509,7 @@ shareBtn.addEventListener("click", async () => {
   shareBtn.dataset.state = ok ? "copied" : "failed";
   shareLabel.textContent = msg;
   $("shareStatus").textContent = msg; // the label swap alone isn't announced
+  if (ok) track("board_link_copied", { strategy: cfg.strategy, platform: cfg.runtime });
   shareTimer = window.setTimeout(() => {
     delete shareBtn.dataset.state;
     shareLabel.textContent = SHARE_IDLE;
@@ -544,6 +553,23 @@ const countEl = $("dotcount");
 setInterval(() => {
   countEl.textContent = String(document.querySelectorAll("#traffic circle").length);
 }, 800);
+
+// Did anyone get as far as the plan? Observed rather than assumed from a click.
+if ("IntersectionObserver" in window) {
+  const planSeen = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          track("plan_viewed", { strategy: cfg.strategy, platform: cfg.runtime });
+          planSeen.disconnect();
+        }
+      }
+    },
+    { threshold: 0.35 }
+  );
+  const planEl = document.querySelector(".plan");
+  if (planEl) planSeen.observe(planEl);
+}
 
 applyBoardLink();
 setAudience(audience); // paints mitigation labels and runs the first render

@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vitest run && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "reference": "vite-node scripts/build-reference.ts"
+    "reference": "vite-node scripts/build-reference.ts",
+    "build:site": "BASE=/tools/signalbox/ pnpm build",
+    "deploy:site": "pnpm build:site && node scripts/copy-to-site.mjs"
   },
   "devDependencies": {
     "typescript": "^5.5.0",

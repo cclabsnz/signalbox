@@ -19,7 +19,15 @@ Static output — deploy `dist/` anywhere (Vercel, Netlify, GitHub Pages, an S3 
 
 ## Client contexts
 
-The public tool ships with generic strategies only. Client-specific reality is loaded at runtime as a JSON file via the drop zone. **Files are read with the browser FileReader API and never leave the machine** — there is no server, no analytics, no storage. Keep confidential context files out of this repo.
+The public tool ships with generic strategies only. Client-specific reality is loaded at runtime as a JSON file via the drop zone. **Files are read with the browser FileReader API and never leave the machine** — there is no server and no storage. Keep confidential context files out of this repo.
+
+The hosted copy at `softwareinsights.dev/tools/signalbox/` inherits that site's
+Google Analytics and its Consent Mode v2 banner, which defaults every signal to
+denied until a visitor accepts. **No measurement ever touches a context file.**
+`src/analytics.ts` enforces this structurally rather than by convention: events
+carry only ids from the tool's own fixed vocabulary, free text is dropped by a
+guard rather than trusted, and while a context is loaded no event fires at all.
+A locally-run copy has no analytics of any kind.
 
 ### Schema (version 1)
 
