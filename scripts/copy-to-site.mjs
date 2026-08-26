@@ -7,7 +7,7 @@
  *
  *   pnpm deploy:site   (builds with the right base, then copies)
  */
-import { cp, mkdir, rm, readdir } from "node:fs/promises";
+import { cp, mkdir, rm, readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -16,6 +16,24 @@ const TARGET = resolve(SITE, "public/tools/signalbox");
 
 if (!existsSync(SITE)) {
   console.error(`Blog repo not found at ${SITE}\nClone it alongside this one, or copy dist/ across by hand.`);
+  process.exit(1);
+}
+
+/*
+ * Refuse to publish a root-based build.
+ *
+ * `pnpm build` emits assets at /assets/..., which 404 under /tools/signalbox/.
+ * Copying that output puts a live but broken page on the site — it happened
+ * once, and the failure is silent because index.html still serves 200. Only
+ * `pnpm build:site` sets the base, so check the artifact rather than trusting
+ * the caller ran the right script.
+ */
+const entry = await readFile(resolve(process.cwd(), "dist/index.html"), "utf8");
+if (!entry.includes('src="/tools/signalbox/assets/')) {
+  console.error(
+    "Refusing to copy: dist/ was built without the sub-path base, so its assets\n" +
+    "would 404 on the site. Run `pnpm deploy:site` (or BASE=/tools/signalbox/ pnpm build)."
+  );
   process.exit(1);
 }
 
