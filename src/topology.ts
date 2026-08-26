@@ -163,7 +163,7 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
           { label: "release/2026.08", plain: "frozen release copy", y: 230, x1: 300, x2: 900, kind: "long" },
         ],
         diags: [
-          ...stubDiags([140, 320].slice(0, Math.min(N, 2)), 70, 126),
+          ...stubDiags([140, 320, 560, 680, 800].slice(0, Math.min(N, 5)), 70, 126),
           { d: "M258 135 L298 224", kind: "long" },
           { d: "M420 138 L420 222", kind: "risk" },
           { d: "M480 138 L480 222", kind: "risk" },
@@ -200,7 +200,7 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
           { label: "release/x", plain: "stabilising copy", y: 165, x1: 560, x2: 780, kind: "long" },
         ],
         diags: [
-          ...stubDiags([140, 260].slice(0, Math.min(N, 2)), 285, 226),
+          ...stubDiags([140, 260, 380, 500].slice(0, Math.min(N, 4)), 285, 226),
           { d: "M528 214 L556 172", kind: "long" },
           { d: "M780 165 L818 116", kind: "promo" },
         ],
@@ -296,6 +296,15 @@ export function renderTopology(
     gDiags.push(`<path d="${d.d}" fill="none" ${KIND_STYLE[d.kind]} marker-end="url(#arr)" stroke-linecap="round"/>`);
   }
 
+  /*
+   * Name the feature stubs once, as a group.
+   *
+   * They were drawn as anonymous diagonals, so "where are the feature
+   * branches?" was a fair question — the legend called them "team work" and
+   * nothing on the board said one stub is one team's branch. Labelling each
+   * would clutter; labelling the set says it once. Position is read off the
+   * first stub, which stubDiags always emits as `M<x> <y> ...`.
+   */
   const gTracks: string[] = [];
   for (const b of t.branches) {
     gTracks.push(`<line x1="${b.x1}" y1="${b.y}" x2="${b.x2}" y2="${b.y}" ${KIND_STYLE[b.kind]} stroke-linecap="round"/>`);
@@ -346,11 +355,15 @@ export function renderTopology(
   // earliest branch. This is the first place a queue forms (waiting for a
   // sandbox or a namespace) and the old board couldn't show it at all.
   const ws = workspaceOf(pack);
+  // The branch the workspace arrow points at, and the x every "starts at the
+  // edge" branch shares. A branch at this x runs from the beginning of the
+  // board; anything further right was cut from another branch partway along.
+  const entry = t.branches.reduce((a, b) => (b.x1 < a.x1 ? b : a));
+  const originX = entry.x1;
   const gFlow: string[] = [];
   if (ws) {
     const ys = t.branches.map((b) => b.y);
     const wsY = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const entry = t.branches.reduce((a, b) => (b.x1 < a.x1 ? b : a));
     gFlow.push(`<g class="workspace">
       <rect x="${WS_X}" y="${wsY - 46}" width="${WS_W}" height="92" rx="8" class="ws-box"/>
       <text x="${WS_X + WS_W / 2}" y="${wsY - 16}" text-anchor="middle" class="ws-title">${esc(plain ? "Team" : "Workspace")}</text>
@@ -365,14 +378,51 @@ export function renderTopology(
   const trackBot = Math.max(...t.branches.map((b) => b.y)) + 26;
   // Drawn like a signal gantry: the line crosses every track, the label hangs
   // above the whole band so it can't collide with branch labels or captions.
-  const GANTRY_Y = 52;
+  const GANTRY_Y = 30;
   gates.forEach((gt, i) => {
     const gx = 128 + i * 86;
+    // A gate used to render its name and nothing else, which left the most
+    // consequential stage on a Salesforce board unexplained. It now says what
+    // waits there, exactly as a station does.
+    const gWhy = wrapText(plain ? gt.plainQueue : gt.queue, 30, 2);
     gFlow.push(`<g class="gate">
       <line x1="${gx}" y1="${GANTRY_Y + 8}" x2="${gx}" y2="${trackBot}" class="gate-line"/>
       <text x="${gx}" y="${GANTRY_Y}" text-anchor="middle" class="gate-label">${esc(plain ? gt.plain : gt.label)}</text>
+      ${gWhy
+        .map((ln, k) => `<text x="${gx}" y="${GANTRY_Y + 13 + k * 11}" text-anchor="middle" class="gate-why">${esc(ln)}</text>`)
+        .join("")}
     </g>`);
   });
+
+  const stubs = t.diags
+    .filter((d) => d.kind === "feature")
+    .map((d) => /^M([\d.]+) ([\d.]+)/.exec(d.d))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+
+  const gStubLabel: string[] = [];
+  if (stubs.length) {
+    // Centre the label over the run of stubs rather than pinning it to the
+    // first: on the release board the first stub sits within a dozen pixels of
+    // the gate, and a left-anchored label lands on top of the gate's text.
+    const sy = stubs[0].y;
+    const label = plain ? "one line per team \u2014 short-lived" : "feature branches, one per team";
+    // ~5.4px per character at 10px mono, and the gate block is ~30 characters
+    // of 9.5px mono centred on the gate line.
+    const halfLabel = (label.length * 5.4) / 2;
+    const gateHalf = (30 * 5.2) / 2;
+    let sx = (Math.min(...stubs.map((v) => v.x)) + Math.max(...stubs.map((v) => v.x))) / 2 + 26;
+    for (const gx of gates.map((_, i) => 128 + i * 86)) {
+      if (Math.abs(gx - sx) < halfLabel + gateHalf + 12) sx = gx + gateHalf + halfLabel + 14;
+    }
+
+    const branchYs = t.branches.map((b) => b.y);
+    const nearest = branchYs.reduce((a, b) => (Math.abs(b - sy) < Math.abs(a - sy) ? b : a));
+    const above = sy < nearest;
+    gStubLabel.push(
+      `<text x="${sx}" y="${above ? sy - 10 : sy + 16}" text-anchor="middle" class="stub-label">${esc(label)}</text>`
+    );
+  }
 
   const signals: RenderedSignal[] = t.signals.map((s, i) => ({
     ...s,
@@ -404,7 +454,7 @@ export function renderTopology(
 
   host.innerHTML = `<svg viewBox="${WS_X - 12} 0 ${W - WS_X + 12} ${H}" role="img" aria-label="Branch topology for ${cfg.strategy} strategy mapped to environments, with contention signals">
     <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-    <g id="g-flows">${gDiags.join("")}</g>
+    <g id="g-flows">${gDiags.join("")}${gStubLabel.join("")}</g>
     <g id="g-tracks">${gTracks.join("")}</g>
     <g id="g-flow">${gFlow.join("")}</g>
     <g id="g-deploys">${gDeploys.join("")}</g>
@@ -446,10 +496,14 @@ export function renderTopology(
       }));
     return {
       y,
-      // Enter at the workspace when there is one: a queue behind the first gate
-      // needs somewhere to stack, and backing up toward where work starts is
-      // exactly what it looks like in life.
-      x1: ws ? WS_X + WS_W + 8 : branch.x1 + 10,
+      /*
+       * Branches that run from the beginning of the board start back at the
+       * workspace, where a queue behind the first gate has room to stack. A
+       * branch cut from another one — a release copy taken off main partway
+       * along — starts where its own track starts, or changes appear to
+       * travel from a point on the board that does not exist.
+       */
+      x1: ws && branch.x1 === originX ? WS_X + WS_W + 8 : branch.x1 + 10,
       x2: branch.x2 - 10,
       gates: laneGates.filter((gt) => gt.x > branch.x1 && gt.x < branch.x2),
       stations: mine.length ? mine : [],

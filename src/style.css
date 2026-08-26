@@ -823,3 +823,7 @@ input[type="range"]::-moz-range-thumb {
 .big-score, .g-val, .stat-val, .mv-delta, .pd-from, .pd-to, .bd-val, .teamsOut {
   font-variant-numeric: tabular-nums;
 }
+
+/* What waits at a gate, and what the diagonal stubs are. */
+.gate-why { fill: var(--mute); font-size: 9.5px; font-family: var(--font-mono); }
+.stub-label { fill: var(--mute); font-size: 10px; font-family: var(--font-mono); letter-spacing: 0.04em; }
