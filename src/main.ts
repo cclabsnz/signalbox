@@ -157,7 +157,7 @@ function render() {
       const over = scores.raw[d] > 100;
       return `<div class="gauge">
         <div class="g-top"><span class="g-name">${dimMeta[d].label}</span><span class="g-val">${val}${over ? '<span class="g-over" title="Past the end of the scale — computes to ' + scores.raw[d] + '">+</span>' : ""}</span></div>
-        <div class="g-track"><div class="g-fill${over ? " g-fill-over" : ""}" style="width:${val}%;background:${a.color}"></div></div>
+        <div class="g-track"><div class="g-fill${over ? " g-fill-over" : ""}" style="width:${val}%;background:${a.line}"></div></div>
         <p class="g-wait mono-label ${scores.strained[d] ? "g-wait-strained" : "dim"}">${
           scores.strained[d]
             ? "over capacity &middot; backlog keeps growing"
@@ -177,10 +177,10 @@ function render() {
       const title = audience === "plain" ? s.plainTitle ?? s.title : s.title;
       const fix = audience === "plain" ? s.plainFix ?? s.fix : s.fix;
       return `<div class="spot">
-        <span class="spot-num" style="background:${a.color}">${s.n}</span>
+        <span class="spot-num" style="background:${a.fill};border-color:${a.line};color:${a.text}">${s.n}</span>
         <div>
           <span class="spot-title">${title}</span>
-          <span class="spot-aspect" style="color:${a.color}">${a.label}</span>
+          <span class="spot-aspect" style="color:${a.line}">${a.label}</span>
           <p class="spot-fix">${fix}</p>
         </div>
       </div>`;
@@ -541,6 +541,13 @@ function applyBoardLink() {
   if (patch.audience) audience = patch.audience;
   syncControls();
 }
+
+// The footer's cookie link defers to the site's own banner.
+document.getElementById("cookieSettings")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  const cc = (window as unknown as { CookieConsent?: { open: () => void } }).CookieConsent;
+  cc?.open();
+});
 
 const clock = $("clock");
 const tickClock = () => {

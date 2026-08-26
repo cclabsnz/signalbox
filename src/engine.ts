@@ -257,11 +257,36 @@ export function computeScores(
   return { ...out, raw, waits, overloaded, strained, total, verdict, bottleneck };
 }
 
-export function aspect(v: number): { color: string; label: string } {
-  if (v < 30) return { color: "var(--sig-green)", label: "clear" };
-  if (v < 50) return { color: "var(--sig-amber)", label: "caution" };
-  if (v < 70) return { color: "var(--sig-red2)", label: "serious" };
-  return { color: "var(--sig-red)", label: "danger" };
+/**
+ * Severity as a printed mark rather than a lit lamp.
+ *
+ * The board used to hand back one colour per level, which worked on a dark
+ * panel where red/amber/green read as signal aspects. On paper it does not:
+ * red stops meaning danger and starts colliding with the site's correction
+ * red. So a level now carries three values — fill, line and text — and the
+ * progression is ink density, darkening as things get worse, with correction
+ * red spent only on the worst case.
+ *
+ * `label` is unchanged and still does the real accessibility work: severity is
+ * always stated in words as well as drawn.
+ */
+export interface Aspect {
+  fill: string;
+  line: string;
+  text: string;
+  label: string;
+  /** 0-3, for anything that needs the level as a number (hatching, weight). */
+  level: number;
+}
+
+export function aspect(v: number): Aspect {
+  if (v < 30)
+    return { fill: "var(--sev-clear-fill)", line: "var(--sev-clear-line)", text: "var(--sev-clear-text)", label: "clear", level: 0 };
+  if (v < 50)
+    return { fill: "var(--sev-caution-fill)", line: "var(--sev-caution-line)", text: "var(--sev-caution-text)", label: "caution", level: 1 };
+  if (v < 70)
+    return { fill: "var(--sev-serious-fill)", line: "var(--sev-serious-line)", text: "var(--sev-serious-text)", label: "serious", level: 2 };
+  return { fill: "var(--sev-danger-fill)", line: "var(--sev-danger-line)", text: "var(--sev-danger-text)", label: "danger", level: 3 };
 }
 
 export const PLAIN_DIM_META: Record<Dim, { label: string; desc: string }> = {

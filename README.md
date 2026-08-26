@@ -4,14 +4,35 @@ Release strategy contention simulator. Branching strategies don't remove content
 
 Modelled for Salesforce single-org development (where repo separation does not partition the org), extensible to any stack via the factor tables in `src/engine.ts`.
 
-## Fonts
+## Design
 
-Archivo and Space Mono are self-hosted from `src/fonts/` (latin subsets, OFL
-licensed) rather than loaded from Google Fonts. The host site sets a Content
-Security Policy of `font-src 'self'` and `style-src 'self' 'unsafe-inline'`,
-which would refuse both the Google stylesheet and the font files — and
-self-hosting also removes a third-party request, which suits a tool that
-advertises keeping your data local.
+The board follows the host site's design system. `software-insights-blog/DESIGN.md`
+is the source of truth; the tokens are mirrored at the top of `src/style.css` and
+should be updated there when it changes. Bodoni Moda for display, Newsreader for
+reading, IBM Plex Mono for labels and figures, the archived-paper palette, and
+`border-radius: 0` throughout. The site's own nav and footer wrap the tool so it
+is part of the site rather than an orphaned page.
+
+Fonts are self-hosted from `src/fonts/` (latin subsets, OFL licensed). The site's
+Content Security Policy allows `font-src 'self'` and `style-src 'self'
+'unsafe-inline'` only, so a Google Fonts stylesheet and its font files would both
+be refused — and self-hosting removes a third-party request, which suits a tool
+that advertises keeping your data local.
+
+### Severity is ink, not colour
+
+On the old dark panel, severity was a signal aspect: green, amber, red. That does
+not survive the move to paper. A red lamp on archived paper stops reading as
+"danger" and starts competing with the site's correction red, which already means
+something else.
+
+Severity is now carried by **ink density and mark state** — an open disc is clear,
+mid-grey is caution, solid ink is serious — with correction red spent only on the
+worst case, which is exactly what a proofreader's red is for. Because correction
+red is *lighter* than lead-depth, danger would read softer than serious in
+greyscale, so the ring weight grows with severity too and the worst mark carries
+the heaviest ink ring. The level is also always stated in words. The result reads
+correctly printed, photocopied, or by someone who cannot distinguish the hues.
 
 ## Run it
 

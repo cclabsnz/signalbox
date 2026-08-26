@@ -382,10 +382,12 @@ export function renderTopology(
   const gSignals: string[] = [];
   for (const s of signals) {
     const a = aspect(s.score);
-    gSignals.push(`<g class="signal">
-      <line x1="${s.x}" y1="${s.y - 12}" x2="${s.x}" y2="${s.y - 30}" stroke="var(--track-feat)" stroke-width="1.5"/>
-      <circle cx="${s.x}" cy="${s.y - 40}" r="11" fill="${a.color}" class="lamp"/>
-      <text x="${s.x}" y="${s.y - 40}" text-anchor="middle" dominant-baseline="central" class="sig-num">${s.n}</text>
+    // A printed mark, not a lamp: the disc darkens with severity and the post
+    // thickens with it, so the level reads without relying on colour at all.
+    gSignals.push(`<g class="signal" role="img" aria-label="Signal ${s.n}: ${a.label}">
+      <line x1="${s.x}" y1="${s.y - 12}" x2="${s.x}" y2="${s.y - 30}" stroke="var(--track-feat)" stroke-width="${1 + a.level * 0.5}"/>
+      <circle cx="${s.x}" cy="${s.y - 40}" r="11" fill="${a.fill}" stroke="${a.line}" stroke-width="${1 + a.level * 0.4}" class="lamp"/>
+      <text x="${s.x}" y="${s.y - 40}" text-anchor="middle" dominant-baseline="central" class="sig-num" fill="${a.text}">${s.n}</text>
     </g>`);
   }
 

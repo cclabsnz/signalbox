@@ -23,6 +23,27 @@
     <script defer src="/consent.js"></script>
   </head>
   <body>
+    <!--
+      Site chrome, matching components/Layout.js on the blog so the tool is
+      part of the site rather than an orphaned page. Plain markup because this
+      is a standalone Vite build, not a Next page — keep the class names in
+      step with styles/globals.css there.
+    -->
+    <nav class="ed-nav">
+      <div class="ed-nav-brand">
+        <a href="/" class="si-logo">
+          <span>software</span><span class="si-logo-caret" aria-hidden="true"></span><span>insights</span>
+        </a>
+        <span class="ed-nav-crumb">&middot; Signal Box</span>
+      </div>
+      <div class="ed-nav-links">
+        <a href="/">Archive</a>
+        <a href="/topics/salesforce">Topics</a>
+        <a href="/series">Series</a>
+        <a href="/tools" aria-current="page">Tools</a>
+        <a href="/contact">Contact</a>
+      </div>
+    </nav>
     <header class="masthead">
       <div class="mast-left">
         <p class="mono-label">Signal box / rel. 0.2</p>
@@ -247,5 +268,18 @@
       </p>
     </footer>
     <script type="module" src="/src/main.ts"></script>
+    <footer class="ed-footer">
+      <a href="/" class="si-logo si-logo--sm">
+        <span>software</span><span class="si-logo-caret" aria-hidden="true"></span><span>insights</span>
+      </a>
+      <div class="ed-footer-links">
+        <span>&copy; 2026</span>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy</a>
+        <a href="#" id="cookieSettings">Cookie settings</a>
+        <a href="/tools">Tools</a>
+      </div>
+    </footer>
   </body>
 </html>
