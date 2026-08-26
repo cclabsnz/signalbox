@@ -4,6 +4,15 @@ Release strategy contention simulator. Branching strategies don't remove content
 
 Modelled for Salesforce single-org development (where repo separation does not partition the org), extensible to any stack via the factor tables in `src/engine.ts`.
 
+## Fonts
+
+Archivo and Space Mono are self-hosted from `src/fonts/` (latin subsets, OFL
+licensed) rather than loaded from Google Fonts. The host site sets a Content
+Security Policy of `font-src 'self'` and `style-src 'self' 'unsafe-inline'`,
+which would refuse both the Google stylesheet and the font files — and
+self-hosting also removes a third-party request, which suits a tool that
+advertises keeping your data local.
+
 ## Run it
 
 ```bash
