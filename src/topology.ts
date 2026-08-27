@@ -77,8 +77,6 @@ function stationGeom(n: number): StationGeom {
   return { x, w, c: x.map((v) => v + w / 2) };
 }
 
-// The built-in topologies place their signals against the 4-station layout.
-const EC = stationGeom(4).c;
 
 export type Audience = "plain" | "expert";
 
@@ -86,6 +84,15 @@ interface Branch { label: string; plain: string; y: number; x1: number; x2: numb
 interface Diag { d: string; kind: "long" | "feature" | "risk" | "promo"; }
 interface Signal {
   x: number; y: number; dim: Dim;
+  /**
+   * Anchor this signal to a station instead of a fixed x.
+   *
+   * Signals that mark a station used to hardcode the four-station centres, so
+   * on any pack with a different number of stations they pointed at empty
+   * paper — up to 112px from the thing they were labelling. Resolved against
+   * the live geometry at render instead.
+   */
+  atStation?: "shared" | "prod";
   title: string; fix: string;
   plainTitle?: string; plainFix?: string;
   boost?: number;
@@ -134,12 +141,12 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             plainTitle: "All work must join here — queues form",
             fix: "Merge queue with CI gating, small batches, narrow review scopes.",
             plainFix: "Fixable with tooling: an automated queue that joins small changes safely, one at a time." },
-          { x: EC[2] + 80, y: EY - 12, dim: "env",
+          { x: 0, atStation: "shared", y: EY - 12, dim: "env",
             title: "Shared UAT is the single file line",
             plainTitle: "One final check for everyone",
             fix: "Shift verification left into QA and automation; slot-based UAT calendar.",
             plainFix: "Catch more earlier with automated checks, and book the final check like a shared meeting room." },
-          { x: EC[3], y: 300, dim: "deploy",
+          { x: 0, atStation: "prod", y: 300, dim: "deploy",
             title: "Prod deploy train",
             plainTitle: "Shipping to live happens in scheduled trains",
             fix: "Small frequent releases so no single train carries much risk.",
@@ -175,12 +182,12 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             fix: "Profiles, flexipages, and layouts don't cherry-pick cleanly. Ownership map plus whole-component promotion — or shorter branch life.",
             plainFix: "In Salesforce, picking individual pieces by hand is error-prone — things break because parts travel without the parts they depend on.",
             boost: 18 },
-          { x: EC[2] + 80, y: EY - 12, dim: "env",
+          { x: 0, atStation: "shared", y: EY - 12, dim: "env",
             title: "UAT forces a shared cadence",
             plainTitle: "One test calendar for every programme",
             fix: "This is where different program cadences collide; decouple with QA depth or slot booking.",
             plainFix: "Programmes that want different release rhythms are forced onto one shared calendar here." },
-          { x: 860, y: 108, dim: "coord",
+          { x: 860, y: 130, dim: "coord",
             title: "Release must merge back to main",
             plainTitle: "The copy must be folded back in, or truth drifts",
             fix: "Automate the back-merge on release close so main never drifts behind prod.",
@@ -216,13 +223,16 @@ export function topologyFor(strategy: Strategy, cfg: Config): Topology {
             plainTitle: "Every fix has to be done twice",
             fix: "Fixes must land in release and develop; automate dual-landing checks.",
             plainFix: "Fixes go into the stabilising copy and the holding area — miss one and the next release re-breaks." },
-          { x: EC[2] + 80, y: EY - 12, dim: "env",
+          { x: 0, atStation: "shared", y: EY - 12, dim: "env",
             title: "UAT still queues across teams",
             plainTitle: "Everyone still queues for one final check",
             fix: "The branch structure never removes the shared-org bottleneck.",
             plainFix: "No branching structure removes the shared final check — it only adds queues in front of it." },
         ],
-        deploySources: [285, 220, 165, 110],
+        // Dev and SIT are both built from develop, which is where GitFlow
+        // integrates. The first source used to be 285 — the feature-stub band,
+        // where no line exists — so that arrow began in mid-air.
+        deploySources: [220, 220, 165, 110],
         captions: () => [
           { x: 510, y: 258, lines: ["finished work parks here,", "then merges in big batches"], lx: 435, ly: 226 },
         ],
@@ -424,8 +434,10 @@ export function renderTopology(
     );
   }
 
+  const sharedIdx = Math.max(0, stations.indexOf(sharedStation(pack)));
   const signals: RenderedSignal[] = t.signals.map((s, i) => ({
     ...s,
+    x: s.atStation ? g.c[s.atStation === "prod" ? stations.length - 1 : sharedIdx] : s.x,
     n: i + 1,
     score: Math.min(100, scores[s.dim] + (s.boost ?? 0)),
   }));
